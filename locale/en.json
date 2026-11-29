@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Traveler app",
+    "description": "Adds a Traveler app switch at the sidebar foot. While it is off the sidebar stays exactly as DSH ships it, with no traveler entries. Turning it on adds three entries — Plan with AI, Roadbook and Account — and opens Plan with AI. Plan with AI is the full flow: home with a natural-language planner, live price check, three-proposal comparison, the roadbook (day timeline, driver and car, cost breakdown, AI adjustment) and the share sheet. Roadbook and Account are placeholders marked coming soon. The page is laid out for 1136px and collapses on narrow panels; all cover artwork is generated SVG with no network requests; the data is sample data and the switch state stays in this browser.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "name": "travel-client",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Traveler-facing travel flow (plan, price check, proposal, roadbook, share) as a DSH web panel",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "src",
+    "build.mjs",
+    "test"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node test/profile-data.test.cjs && node test/profile-render.test.cjs && node test/bundle-load.test.cjs && node test/planning-steps.test.cjs && node test/planning-view.test.cjs && node test/planning-nav.test.cjs && node test/planning-failure.test.cjs && node test/planning-topbar.test.cjs",
+    "verify": "npm run check && npm test"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

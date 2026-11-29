@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660">
+  <rect width="1200" height="660" fill="#F6F7F9"/>
+  <rect width="1200" height="330" fill="#FFFAEE"/>
+
+  <!-- 顶栏 -->
+  <rect width="1200" height="54" fill="#FFFFFF"/>
+  <rect y="53" width="1200" height="1" fill="#ECEEF1"/>
+  <rect x="32" y="13" width="28" height="28" rx="9" fill="#FFC300"/>
+  <circle cx="46" cy="27" r="7.4" fill="none" stroke="#3A2A00" stroke-width="1.8"/>
+  <path d="m50 23-1.7 3.6-3.5 1.6 1.7-3.6z" fill="#3A2A00"/>
+  <text x="70" y="33" font-family="'Microsoft YaHei',sans-serif" font-size="17" font-weight="700" fill="#171A1F">智游</text>
+  <rect x="132" y="17" width="62" height="20" rx="6" fill="#FFF8E0"/>
+  <text x="141" y="32" font-family="'Microsoft YaHei',sans-serif" font-size="10.5" font-weight="700" fill="#8A6A00">AI 定制旅行</text>
+  <rect x="220" y="11" width="300" height="32" rx="16" fill="#F3F4F6"/>
+  <circle cx="242" cy="27" r="5.5" fill="none" stroke="#B7BDC6" stroke-width="1.6"/>
+  <text x="256" y="32" font-family="'Microsoft YaHei',sans-serif" font-size="12.5" fill="#8A919B">搜目的地、玩法或线路</text>
+  <g font-family="'Microsoft YaHei',sans-serif" font-size="13" fill="#4C525C">
+    <text x="760" y="32">历史行程</text><text x="838" y="32">我的消息</text>
+    <text x="916" y="32">我的订单</text><text x="994" y="32">我的工单</text>
+  </g>
+  <circle cx="1104" cy="27" r="13" fill="#8FAEE0"/>
+  <text x="1099" y="32" font-family="'Microsoft YaHei',sans-serif" font-size="11" fill="#FFFFFF">游</text>
+
+  <!-- 首页 hero -->
+  <rect x="32" y="80" width="700" height="228" rx="20" fill="#FFFFFF"/>
+  <rect x="56" y="104" width="118" height="24" rx="12" fill="#FFF8E0"/>
+  <text x="72" y="120" font-family="'Microsoft YaHei',sans-serif" font-size="11.5" font-weight="700" fill="#8A6A00">AI 旅行规划师</text>
+  <text x="56" y="164" font-family="'Microsoft YaHei',sans-serif" font-size="27" font-weight="800" fill="#171A1F">说一句，把整趟行程排好</text>
+  <text x="56" y="190" font-family="'Microsoft YaHei',sans-serif" font-size="13" fill="#4C525C">告诉我目的地、天数、人数和预算 —— 我来比价、排程、生成路书。</text>
+  <rect x="56" y="204" width="652" height="46" rx="13" fill="#FCFCFD" stroke="#E2E5EA" stroke-width="1.5"/>
+  <text x="72" y="232" font-family="'Microsoft YaHei',sans-serif" font-size="13" fill="#B7BDC6">例如：带爸妈去三亚 5 天，预算 1.5 万，想住海边</text>
+  <rect x="656" y="216" width="34" height="26" rx="8" fill="#FFC300"/>
+  <g font-family="'Microsoft YaHei',sans-serif" font-size="11.5" fill="#7E5F00">
+    <rect x="56" y="262" width="128" height="28" rx="14" fill="#FFF8E0"/><text x="70" y="280">和兄弟去成都 3 天</text>
+    <rect x="192" y="262" width="134" height="28" rx="14" fill="#FFF8E0"/><text x="206" y="280">带爸妈去三亚 5 天</text>
+    <rect x="334" y="262" width="126" height="28" rx="14" fill="#FFF8E0"/><text x="348" y="280">一个人去大理 4 天</text>
+  </g>
+
+  <!-- banner -->
+  <clipPath id="bn"><rect x="748" y="80" width="420" height="228" rx="20"/></clipPath>
+  <g clip-path="url(#bn)">
+    <rect x="748" y="80" width="420" height="228" fill="#B2D7FF"/>
+    <circle cx="850" cy="150" r="26" fill="#FFF3BC"/>
+    <path d="M748 262 830 190 900 250 980 176 1070 240 1168 190v118H748z" fill="#7FA9DE"/>
+    <path d="M748 280 860 224 950 274 1040 222 1168 268v40H748z" fill="#3E6DAC"/>
+  </g>
+  <text x="774" y="128" font-family="'Microsoft YaHei',sans-serif" font-size="10" letter-spacing="2" fill="#FFFFFF" opacity=".9">THIS WEEK</text>
+  <text x="774" y="166" font-family="'Microsoft YaHei',sans-serif" font-size="24" font-weight="800" fill="#FFFFFF">5 天</text>
+  <text x="774" y="194" font-family="'Microsoft YaHei',sans-serif" font-size="24" font-weight="800" fill="#FFFFFF">能去哪？</text>
+
+  <!-- 推荐卡片 -->
+  <text x="32" y="360" font-family="'Microsoft YaHei',sans-serif" font-size="19" font-weight="700" fill="#171A1F">为你推荐</text>
+  <g>
+    <rect x="32" y="378" width="270" height="196" rx="15" fill="#FFFFFF"/>
+    <rect x="32" y="378" width="270" height="104" fill="#C0E2D9"/>
+    <path d="M32 452 96 410 150 448 210 404 302 446v36H32z" fill="#4E8B84"/>
+    <rect x="32" y="378" width="270" height="104" fill="none" stroke="none"/>
+    <text x="48" y="510" font-family="'Microsoft YaHei',sans-serif" font-size="13" font-weight="700" fill="#171A1F">成都 · 雪山古镇 5 天 4 晚</text>
+    <text x="48" y="530" font-family="'Microsoft YaHei',sans-serif" font-size="11" fill="#8A919B">成都 + 都江堰</text>
+    <text x="48" y="558" font-family="'Microsoft YaHei',sans-serif" font-size="17" font-weight="800" fill="#F5483B">¥3,480</text>
+    <text x="110" y="558" font-family="'Microsoft YaHei',sans-serif" font-size="11" fill="#8A919B">起/人</text>
+  </g>
+  <g>
+    <rect x="322" y="378" width="270" height="196" rx="15" fill="#FFFFFF"/>
+    <rect x="322" y="378" width="270" height="104" fill="#B2D7FF"/>
+    <path d="M322 460h270v22H322z" fill="#7FA9DE"/>
+    <text x="338" y="510" font-family="'Microsoft YaHei',sans-serif" font-size="13" font-weight="700" fill="#171A1F">三亚 · 海棠湾亲子 5 天 4 晚</text>
+    <text x="338" y="530" font-family="'Microsoft YaHei',sans-serif" font-size="11" fill="#8A919B">三亚 + 陵水</text>
+    <text x="338" y="558" font-family="'Microsoft YaHei',sans-serif" font-size="17" font-weight="800" fill="#F5483B">¥4,260</text>
+  </g>
+  <g>
+    <rect x="612" y="378" width="270" height="196" rx="15" fill="#FFFFFF"/>
+    <rect x="612" y="378" width="270" height="104" fill="#FFC299"/>
+    <path d="M612 448 676 412 730 446 790 408 882 444v38H612z" fill="#7B5EA8"/>
+    <text x="628" y="510" font-family="'Microsoft YaHei',sans-serif" font-size="13" font-weight="700" fill="#171A1F">大理 · 洱海慢生活 4 天 3 晚</text>
+    <text x="628" y="530" font-family="'Microsoft YaHei',sans-serif" font-size="11" fill="#8A919B">大理 + 沙溪</text>
+    <text x="628" y="558" font-family="'Microsoft YaHei',sans-serif" font-size="17" font-weight="800" fill="#F5483B">¥2,980</text>
+  </g>
+  <g>
+    <rect x="902" y="378" width="266" height="196" rx="15" fill="#FFFFFF"/>
+    <rect x="902" y="378" width="266" height="104" fill="#C6E9BA"/>
+    <path d="M902 466l22-40 22 40zm44 0 26-48 26 48zm52 0 24-44 24 44z" fill="#4C8747"/>
+    <text x="918" y="510" font-family="'Microsoft YaHei',sans-serif" font-size="13" font-weight="700" fill="#171A1F">新疆 · 伊犁花海 7 天 6 晚</text>
+    <text x="918" y="530" font-family="'Microsoft YaHei',sans-serif" font-size="11" fill="#8A919B">伊宁 + 那拉提</text>
+    <text x="918" y="558" font-family="'Microsoft YaHei',sans-serif" font-size="17" font-weight="800" fill="#F5483B">¥6,880</text>
+  </g>
+
+  <!-- 路书条 -->
+  <rect x="32" y="598" width="1136" height="44" rx="12" fill="#FFFFFF"/>
+  <circle cx="60" cy="620" r="10" fill="#FFF8E0"/>
+  <text x="82" y="625" font-family="'Microsoft YaHei',sans-serif" font-size="12.5" font-weight="700" fill="#171A1F">行程路书 · 成都 雪山熊猫 5 天 4 晚</text>
+  <text x="420" y="625" font-family="'Microsoft YaHei',sans-serif" font-size="12" fill="#8A919B">时间轴日程 · 司导车辆 · 费用明细 · AI 调整 · 分享</text>
+  <rect x="1010" y="608" width="138" height="26" rx="13" fill="#FFC300"/>
+  <text x="1032" y="626" font-family="'Microsoft YaHei',sans-serif" font-size="12" font-weight="700" fill="#3A2A00">生成路书</text>
+</svg>
