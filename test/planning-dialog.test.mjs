@@ -45,6 +45,13 @@ test('连续没听懂时渲染候选，点一下就是一条消息', () => {
   assert.doesNotMatch(pageClarify({ dialog: { ...snapshot, candidates: [] } }), /data-act="say"/)
 })
 
+test('对话区固定高度并内部滚动，输入框留在卡片底部', () => {
+  const html = pageClarify({ dialog: ready, chat: [{ role: 'user', text: '你好' }] })
+  assert.match(html, /class="tc-chat-scroll" data-chat-scroll/)
+  // 输入框在滚动区之外，紧跟滚动区结束之后
+  assert.match(html, /data-chat-scroll>[\s\S]*?<\/div><div class="tc-dock">/)
+})
+
 test('就绪卡采用服务端摘要，重开标注新一趟但保留旧消息', () => {
   const html = pageClarify({ dialog: ready, chat: [{ role: 'user', text: '旧内容' },
     { role: 'ai', text: '<新一轮>', newTrip: true }] })

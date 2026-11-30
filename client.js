@@ -912,7 +912,9 @@ const { escapeHtml } = __require('shared/html.js')
         '<div class="tc-crumb"><span>智能规划</span><i></i><span>需求确认</span><i></i>' +
         '<span class="k">' + (failed ? '这次没问成' : (ready ? '可以开始规划' : '还在确认需求')) + '</span></div>' +
         '<div class="tc-plan"><div>' +
-        '<div class="tc-chat">' + bubbles + err + cands +
+        '<div class="tc-chat">' +
+        // 消息区固定高度、内部滚动；输入框留在卡片底部不随消息滚动。
+        '<div class="tc-chat-scroll" data-chat-scroll>' + bubbles + err + cands +
         (failed ? failureCardHtml(st.failure) : '') +
         (st.retry ? '<button type="button" class="tc-btn line" data-act="clarify-retry">重试刚才的消息</button>' : '') +
         (!failed && ready
@@ -920,6 +922,7 @@ const { escapeHtml } = __require('shared/html.js')
             '<p>' + escapeHtml(snapshot.planning_summary) + '</p>' +
             startActions + '</div>'
           : '') +
+        '</div>' +
         (failed ? '' :
           '<div class="tc-dock"><div class="bx"><input data-clarify maxlength="4000" aria-label="和小游聊天" placeholder="' +
           (ready ? '还想补充什么？' : '补充一句，例如「玩三天，两个人，预算八千」') + '"' + (st.busy ? ' disabled' : '') +
@@ -1437,6 +1440,12 @@ function createPlanningPanel(deps) {
         const timer = setInterval(() => { setElapsed(Date.now() - started) }, 250)
         return () => { clearInterval(timer) }
       }, [step, busy])
+
+      // 对话区固定高度、内部滚动：每次有新消息或状态变化都滚到最新一条。
+      useEffect(() => {
+        const box = query('[data-chat-scroll]')
+        if (box !== null) box.scrollTop = box.scrollHeight
+      }, [chat, dialog, failure, retryText, step])
 
       const readForm = () => {
         const value = (field) => {
@@ -4487,7 +4496,15 @@ module.exports = { MODE_KEY, NS, PANEL_ID }
 .tc-crumb .k{color:var(--ink);font-weight:700}
 .tc-crumb i{width:3px;height:3px;border-radius:50%;background:var(--ink4)}
 .tc-plan{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:24px;align-items:start}
-.tc-chat{background:var(--wht);border-radius:var(--r-lg);box-shadow:var(--sh1);padding:20px 22px}
+.tc-chat{background:var(--wht);border-radius:var(--r-lg);box-shadow:var(--sh1);padding:20px 22px;
+ display:flex;flex-direction:column;height:calc(100vh - 212px);min-height:380px;max-height:880px}
+.tc-chat-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:6px;
+ scrollbar-width:thin;scrollbar-color:#D8DCE2 transparent}
+.tc-chat-scroll::-webkit-scrollbar{width:6px}
+.tc-chat-scroll::-webkit-scrollbar-track{background:transparent}
+.tc-chat-scroll::-webkit-scrollbar-thumb{background:#E3E7EC;border-radius:999px}
+.tc-chat-scroll:hover::-webkit-scrollbar-thumb{background:#CFD5DD}
+.tc-chat>.tc-dock{flex:none}
 .tc-msg{display:flex;gap:10px;margin-bottom:16px}
 .tc-cands{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 6px 42px}
 .tc-cands .tc-btn{height:32px;padding:0 14px;font-size:13px;background:var(--wht)}

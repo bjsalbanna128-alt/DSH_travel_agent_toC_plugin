@@ -296,6 +296,12 @@ export function createPlanningPanel(deps) {
         return () => { clearInterval(timer) }
       }, [step, busy])
 
+      // 对话区固定高度、内部滚动：每次有新消息或状态变化都滚到最新一条。
+      useEffect(() => {
+        const box = query('[data-chat-scroll]')
+        if (box !== null) box.scrollTop = box.scrollHeight
+      }, [chat, dialog, failure, retryText, step])
+
       const readForm = () => {
         const value = (field) => {
           const el = query('[data-field="' + field + '"]')

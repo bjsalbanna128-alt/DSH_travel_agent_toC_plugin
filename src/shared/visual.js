@@ -146,7 +146,15 @@
 .tc-crumb .k{color:var(--ink);font-weight:700}
 .tc-crumb i{width:3px;height:3px;border-radius:50%;background:var(--ink4)}
 .tc-plan{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:24px;align-items:start}
-.tc-chat{background:var(--wht);border-radius:var(--r-lg);box-shadow:var(--sh1);padding:20px 22px}
+.tc-chat{background:var(--wht);border-radius:var(--r-lg);box-shadow:var(--sh1);padding:20px 22px;
+ display:flex;flex-direction:column;height:calc(100vh - 212px);min-height:380px;max-height:880px}
+.tc-chat-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:6px;
+ scrollbar-width:thin;scrollbar-color:#D8DCE2 transparent}
+.tc-chat-scroll::-webkit-scrollbar{width:6px}
+.tc-chat-scroll::-webkit-scrollbar-track{background:transparent}
+.tc-chat-scroll::-webkit-scrollbar-thumb{background:#E3E7EC;border-radius:999px}
+.tc-chat-scroll:hover::-webkit-scrollbar-thumb{background:#CFD5DD}
+.tc-chat>.tc-dock{flex:none}
 .tc-msg{display:flex;gap:10px;margin-bottom:16px}
 .tc-cands{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 6px 42px}
 .tc-cands .tc-btn{height:32px;padding:0 14px;font-size:13px;background:var(--wht)}

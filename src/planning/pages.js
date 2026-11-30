@@ -182,7 +182,9 @@ import { escapeHtml } from '../shared/html.js'
         '<div class="tc-crumb"><span>智能规划</span><i></i><span>需求确认</span><i></i>' +
         '<span class="k">' + (failed ? '这次没问成' : (ready ? '可以开始规划' : '还在确认需求')) + '</span></div>' +
         '<div class="tc-plan"><div>' +
-        '<div class="tc-chat">' + bubbles + err + cands +
+        '<div class="tc-chat">' +
+        // 消息区固定高度、内部滚动；输入框留在卡片底部不随消息滚动。
+        '<div class="tc-chat-scroll" data-chat-scroll>' + bubbles + err + cands +
         (failed ? failureCardHtml(st.failure) : '') +
         (st.retry ? '<button type="button" class="tc-btn line" data-act="clarify-retry">重试刚才的消息</button>' : '') +
         (!failed && ready
@@ -190,6 +192,7 @@ import { escapeHtml } from '../shared/html.js'
             '<p>' + escapeHtml(snapshot.planning_summary) + '</p>' +
             startActions + '</div>'
           : '') +
+        '</div>' +
         (failed ? '' :
           '<div class="tc-dock"><div class="bx"><input data-clarify maxlength="4000" aria-label="和小游聊天" placeholder="' +
           (ready ? '还想补充什么？' : '补充一句，例如「玩三天，两个人，预算八千」') + '"' + (st.busy ? ' disabled' : '') +
