@@ -34,7 +34,7 @@ function check(name, ok, extra) {
   check('保留我的消息与订单', withNick.indexOf('我的消息') >= 0 && withNick.indexOf('我的订单') >= 0)
 
   /* ===== 首页：只保留聊天触发 ===== */
-  const home = P.pageHome()
+  const { planner: home } = P.pageHome()
   check('首页仍有聊天入口', home.indexOf('data-ask') >= 0 && home.indexOf('data-act="start"') >= 0)
   check('首页去掉快捷条件表单', home.indexOf('tc-conds') < 0 && home.indexOf('发送所选条件') < 0)
   check('首页不再有条件下拉', home.indexOf('data-field=') < 0)

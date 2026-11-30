@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "travel-client",
   "version": "0.2.1",
   "private": true,
@@ -26,7 +26,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
-    "test": "node test/profile-data.test.cjs && node test/profile-render.test.cjs && node test/bundle-load.test.cjs && node test/planning-steps.test.cjs && node test/planning-view.test.cjs && node test/planning-nav.test.cjs && node test/planning-failure.test.cjs && node test/planning-topbar.test.cjs",
+    "test": "node test/profile-data.test.cjs && node test/profile-render.test.cjs && node test/bundle-load.test.cjs && node test/planning-steps.test.cjs && node test/planning-view.test.cjs && node test/planning-nav.test.cjs && node test/planning-failure.test.cjs && node test/planning-topbar.test.cjs && node --test test/planning-dialog.test.mjs test/planning-recommendations.test.mjs",
     "verify": "npm run check && npm test"
   },
   "dsh": {

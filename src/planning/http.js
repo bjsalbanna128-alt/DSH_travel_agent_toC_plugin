@@ -8,9 +8,11 @@ import { API_BASE } from '../shared/api.js'
       const detail = data === null || data === undefined
         ? ''
         : (typeof data === 'string' ? data : (data.detail || data.message || data.error || ''))
-      const message = typeof detail === 'string' && detail !== '' ? detail : '请求失败（HTTP ' + status + '）'
+      const text = typeof detail === 'string' ? detail : detail?.message
+      const message = typeof text === 'string' && text !== '' ? text : '请求失败（HTTP ' + status + '）'
       const error = new Error(message)
       error.status = status
+      error.detail = detail
       return error
     }
 
@@ -76,6 +78,10 @@ import { API_BASE } from '../shared/api.js'
 
     function apiLogin(username, password, signal) {
       return apiCall('POST', '/api/v1/auth/login', { body: { username, password }, signal })
+    }
+
+    function apiRegister(username, email, password, signal) {
+      return apiCall('POST', '/api/v1/auth/register', { body: { username, email, password }, signal, timeoutMs: 15000 })
     }
 
     function apiGetTrip(token, tripId, signal) {
@@ -173,6 +179,6 @@ import { API_BASE } from '../shared/api.js'
 
 export {
   API_BASE, WEB_BASE,
-  apiCall, apiLogin, apiGetTrip, apiStream, apiPlan, apiClarify, apiDecide,
+  apiCall, apiLogin, apiRegister, apiGetTrip, apiStream, apiPlan, apiClarify, apiDecide,
   CLARIFY_TIMEOUT_MS, STREAM_TIMEOUT_MS, armWait, timeoutError,
 }

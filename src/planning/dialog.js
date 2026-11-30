@@ -19,6 +19,15 @@ export function dialogStart(dialog, busy) {
   return { thread_id: dialog.thread_id, turn: dialog.turn }
 }
 
+export function draftReplacementConflict(error) {
+  const detail = error?.detail
+  if (error?.status !== 409 || !['draft_exists', 'draft_changed'].includes(detail?.code)) return null
+  const { draft } = detail
+  if (detail.code === 'draft_changed' && draft === null) return detail
+  if (typeof draft?.id !== 'string' || !draft.id || !Number.isInteger(draft.version) || draft.version < 1) return null
+  return detail
+}
+
 export function renderFormMessage(form) {
   const parts = []
   if (form.departure_city) parts.push('从' + form.departure_city + '出发')

@@ -24,7 +24,7 @@ const count = (text, needle) => String(text).split(needle).length - 1
 
 ;(async () => {
   const F = await import(FAILURE)
-  const { pageClarify, pageProposal } = await import(PAGES)
+  const { pageHome, pageClarify, pageProposal } = await import(PAGES)
   const { MASCOT_FAIL_SVG, MASCOT_FAIL_CSS } = await import(MASCOT)
   const http = await import(HTTP)
 
@@ -86,6 +86,20 @@ const count = (text, needle) => String(text).split(needle).length - 1
   check('无失败时仍可发送', clarifyOk.indexOf('data-clarify') >= 0)
   check('无失败时仍有开始规划', clarifyOk.indexOf('data-act="plan-from-dialog"') >= 0)
   check('无失败时无卡片', clarifyOk.indexOf('class="tc-fail"') < 0)
+
+  const clarifyAmbiguous = pageClarify({
+    chat: [{ role: 'agent', text: '请重新说一下从哪儿出发、到哪儿玩。' }],
+    dialog: {
+      action: 'ask', turn: 1, travel_request: { days: 4 }, missing_fields: ['departure_city', 'destination'],
+      pending: [{ field: 'city_role', reason: 'city_role_ambiguous', city: '上海' }],
+    },
+  })
+  check('歧义待确认显示中文且可以继续回答', clarifyAmbiguous.includes('待确认：城市是出发地还是目的地')
+    && clarifyAmbiguous.includes('请重新说一下') && clarifyAmbiguous.includes('data-clarify')
+    && !clarifyAmbiguous.includes('data-act="plan-from-dialog"'))
+  const home = pageHome()
+  check('首页上海快捷示例明确目的地', home.planner.includes('data-fill="和闺蜜去上海逛街 4 天"'))
+  check('地点卡填入明确的目的地短语', home.sections.includes('data-fill="想去成都"'))
 
   /* ===== 5. 方案确认入口 ===== */
   const draft = {

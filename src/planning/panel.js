@@ -1,6 +1,7 @@
 /** 智能规划面板组件。React 由宿主注入，本模块不自带。 */
 
-import { API_BASE, WEB_BASE, apiCall, apiClarify, apiDecide, apiGetTrip, apiLogin, apiPlan } from './http.js'
+import { API_BASE, WEB_BASE, apiCall, apiClarify, apiDecide, apiGetTrip, apiLogin, apiPlan, apiRegister } from './http.js'
+import { createAccessPage, registrationError } from './access.js'
 import { tripView } from './model.js'
 import { flowBar, pageBook, pageClarify, pageHome, pagePlanPreview, pageProposal, pageShare, topbar } from './pages.js'
 import { fakeProgress, haltSteps, initialPlanning, planningReduce } from './steps.js'
@@ -8,9 +9,9 @@ import { isPlanningBusy, readRecentTrip, rememberPanel, saveRecentTrip, setPlann
 import { beginSession, currentSession, endSession, isCurrent, onSessionChange, patchUser, verifySession } from '../shared/api.js'
 import { FAIL_INTERRUPTED, buildFailure, classifyFailure } from './failure.js'
 import { createPlanningView } from './view.js'
+import { createHomeRecommendations } from './recommendations.js'
 import { canNavigate, isConfirmedTrip } from './nav.js'
-import { acceptDialogReply, dialogStart, renderFormMessage } from './dialog.js'
-import { markSvg } from '../shared/html.js'
+import { acceptDialogReply, dialogStart, draftReplacementConflict, renderFormMessage } from './dialog.js'
 import { CSS, art, ic } from '../shared/visual.js'
 
 export function createPlanningPanel(deps) {
@@ -18,6 +19,8 @@ export function createPlanningPanel(deps) {
   const h = React.createElement
   const { useEffect, useRef, useState } = React
   const PlanningView = createPlanningView(deps)
+  const HomeRecommendations = createHomeRecommendations(React)
+  const AccessPage = createAccessPage(React)
   // ic() 返回的是 SVG 标记字符串：必须以 HTML 注入，不能当文本子节点，否则会把整段标签显示出来。
   const iconNode = (name) => h('span', {
     className: 'tc-ic',
@@ -49,12 +52,16 @@ export function createPlanningPanel(deps) {
       const [busy, setBusy] = useState(false)
       const [day, setDay] = useState(1)
       const [loginError, setLoginError] = useState('')
+      const [register, setRegister] = useState(false)
+      const [loginUsername, setLoginUsername] = useState('')
+      const [registrationNotice, setRegistrationNotice] = useState('')
       const [restorable, setRestorable] = useState(null)
       const [pendingFeedback, setPendingFeedback] = useState('')
       const [chat, setChat] = useState([])
       const [dialog, setDialog] = useState(null)
       const [dialogThreadId, setDialogThreadId] = useState('')
       const [retryText, setRetryText] = useState('')
+      const [draftConflict, setDraftConflict] = useState(null)
 
       const rootRef = useRef(null)
       // 每次「重新规划 / 新一轮发起」加一；旧请求回来时序号已变，直接丢弃，不能改写新轮状态。
@@ -172,12 +179,16 @@ export function createPlanningPanel(deps) {
           setUser(null)
           setBusy(false)
           setLoginError('')
+          setRegister(false)
+          setLoginUsername('')
+          setRegistrationNotice('')
           setAuthError('')
           setStep('home')
           setChat([])
           setDialog(null)
           setDialogThreadId('')
           setRetryText('')
+          setDraftConflict(null)
           setPendingFeedback('')
           setTrip(null)
           setTripMeta(null)
@@ -204,7 +215,7 @@ export function createPlanningPanel(deps) {
       }, [])
 
       const doLogin = async () => {
-        if (!active() || session.token || authRef.current) return
+        if (!active() || session.token || register || authRef.current) return
         const username = userInput.current?.value.trim() || ''
         const password = passInput.current?.value || ''
         if (!username || !password) { setLoginError('请填写用户名和密码'); return }
@@ -212,11 +223,56 @@ export function createPlanningPanel(deps) {
         authRef.current = controller
         setBusy(true)
         setLoginError('')
+        setRegistrationNotice('')
         try {
           const result = await apiLogin(username, password, controller.signal)
           if (active() && !controller.signal.aborted) beginSession(result.access_token, result, session)
         } catch (error) {
           if (active() && !controller.signal.aborted) setLoginError(error.message || '登录失败')
+        } finally {
+          if (authRef.current === controller) {
+            authRef.current = null
+            if (active()) setBusy(false)
+          }
+        }
+      }
+
+      const switchAccess = () => {
+        if (!active() || session.token || authRef.current) return
+        if (!register) setLoginUsername(userInput.current?.value.trim() || '')
+        setLoginError('')
+        setRegistrationNotice('')
+        setRegister(!register)
+      }
+
+      const doRegister = async (event) => {
+        event.preventDefault()
+        if (!active() || session.token || !register || authRef.current) return
+        const form = event.currentTarget.elements
+        const username = form.namedItem('username').value.trim()
+        const emailInput = form.namedItem('email')
+        const email = emailInput.value.trim()
+        const password = form.namedItem('password').value
+        const confirmation = form.namedItem('confirmation').value
+        const invalid = registrationError({ username, email, emailInvalid: emailInput.validity.typeMismatch, password, confirmation })
+        if (invalid) { setLoginError(invalid); return }
+        const controller = new AbortController()
+        authRef.current = controller
+        setBusy(true)
+        setLoginError('')
+        try {
+          await apiRegister(username, email, password, controller.signal)
+          if (!active() || controller.signal.aborted) return
+          setLoginUsername(username)
+          setRegistrationNotice('注册成功，请登录')
+          setRegister(false)
+        } catch (error) {
+          if (!active() || controller.signal.aborted) return
+          const message = error.status === 409 ? error.message
+            : error.status === 422 ? '请检查邮箱格式和表单内容'
+            : error.status === 400 ? '请检查用户名和密码长度'
+            : '暂时未收到注册结果。如果账号已创建，可返回登录尝试。'
+          setLoginError(message)
         } finally {
           if (authRef.current === controller) {
             authRef.current = null
@@ -298,6 +354,7 @@ export function createPlanningPanel(deps) {
         setChat(next)
         setBusy(true)
         setError('')
+        setDraftConflict(null)
         setFailure(null)
         setRetryText('')
         const controller = new AbortController()
@@ -330,12 +387,12 @@ export function createPlanningPanel(deps) {
       }
 
       /* 需求齐了 → 真跑规划（travel_request 用澄清结果，不再用首页下拉的默认值） */
-      const planFromDialog = async () => {
+      const planFromDialog = async (replaceDraft = null) => {
         const source = dialogStart(dialog, busy || inFlightRef.current)
-        if (source) await runPlan(dialog, source)
+        if (source) await runPlan(dialog, source, replaceDraft)
       }
 
-      const runPlan = async (snapshot, source) => {
+      const runPlan = async (snapshot, source, replaceDraft) => {
         if (!active() || inFlightRef.current) return
         inFlightRef.current = true
         runRef.current += 1
@@ -349,6 +406,7 @@ export function createPlanningPanel(deps) {
         setError('')
         setNotice('')
         setRestorable(null)
+        setDraftConflict(null)
         setBusy(true)
         markBusy()
         setFailure(null)
@@ -359,8 +417,13 @@ export function createPlanningPanel(deps) {
         const controller = new AbortController()
         abortRef.current = controller
         try {
+          const payload = { thread_id: tid, dialog_ref: source }
+          if (replaceDraft) {
+            payload.replace_draft_id = replaceDraft.id
+            payload.replace_draft_version = replaceDraft.version
+          }
           const terminal = await apiPlan(
-            { thread_id: tid, dialog_ref: source },
+            payload,
             token,
             (event, data) => { if (!stale()) applyEvent(event, data) },
             controller.signal,
@@ -380,14 +443,14 @@ export function createPlanningPanel(deps) {
             setFailure(classifyFailure(null, 'plan'))
             return
           }
-          const payload = terminal.data || {}
+          const result = terminal.data || {}
           const meta = {
-            id: payload.trip_id,
-            threadId: payload.thread_id || tid,
-            version: payload.version,
-            status: payload.status,
+            id: result.trip_id,
+            threadId: result.thread_id || tid,
+            version: result.version,
+            status: result.status,
           }
-          const view = tripView(Object.assign({}, payload, { thread_id: meta.threadId }))
+          const view = tripView(Object.assign({}, result, { thread_id: meta.threadId }))
           setTrip(view)
           setTripMeta(meta)
           saveRecentTrip(session, meta)
@@ -396,8 +459,12 @@ export function createPlanningPanel(deps) {
         } catch (error) {
           if (stale() || expire(session, error)) return
           if (error?.status === 409) {
-            setDialog({ ...snapshot, action: 'ask', planning_summary: null })
-            setError(error.message)
+            const conflict = draftReplacementConflict(error)
+            if (conflict?.draft) setDraftConflict(conflict)
+            else {
+              if (!conflict) setDialog({ ...snapshot, action: 'ask', planning_summary: null })
+              setError(error.message)
+            }
             setStep('clarify')
             return
           }
@@ -416,6 +483,43 @@ export function createPlanningPanel(deps) {
             setBusy(false)
             releaseBusy()
             abortRef.current = null
+          }
+        }
+      }
+
+      const continueConflictingDraft = async () => {
+        const draft = draftConflict?.draft
+        if (!draft || !active() || busy || inFlightRef.current) return
+        inFlightRef.current = true
+        setBusy(true)
+        setError('')
+        const controller = new AbortController()
+        abortRef.current = controller
+        const stale = () => !active() || controller.signal.aborted
+        try {
+          const found = await apiGetTrip(token, draft.id, controller.signal)
+          if (stale()) return
+          const view = tripView(found)
+          const meta = { id: view.id, version: view.version, threadId: view.threadId, status: view.status }
+          setTrip(view)
+          setTripMeta(meta)
+          if (view.status !== 'archived') saveRecentTrip(session, meta)
+          setDraftConflict(null)
+          setDay(1)
+          setStep(view.status === 'draft' ? 'proposal' : 'book')
+        } catch (error) {
+          if (stale() || expire(session, error)) return
+          if (error.status === 404) {
+            setDraftConflict(null)
+            setError('原草稿已不可访问，请重新点击开始规划。')
+          } else {
+            setError('暂时打不开原草稿，请重试。')
+          }
+        } finally {
+          if (!stale()) {
+            abortRef.current = null
+            inFlightRef.current = false
+            setBusy(false)
           }
         }
       }
@@ -503,6 +607,7 @@ export function createPlanningPanel(deps) {
         setChat([])
         setDialog(null)
         setRetryText('')
+        setDraftConflict(null)
         setDialogThreadId(null)
         setPendingFeedback('')
         setTrip(null)
@@ -618,6 +723,15 @@ export function createPlanningPanel(deps) {
           return
         }
         if (act === 'plan-from-dialog') { planFromDialog(); return }
+        if (act === 'continue-conflicting-draft') { continueConflictingDraft(); return }
+        if (act === 'replace-conflicting-draft') {
+          if (draftConflict?.draft) planFromDialog(draftConflict.draft)
+          return
+        }
+        if (act === 'dismiss-draft-conflict') {
+          if (!inFlightRef.current) { setDraftConflict(null); setError('') }
+          return
+        }
         // 确认 / 调整只属于第 3 步的草稿；定稿后的旧动作一律无效（不改阶段、不发请求）。
         if (act === 'approve') { decide('approve', ''); return }
         if (act === 'adjust') {
@@ -689,31 +803,10 @@ export function createPlanningPanel(deps) {
       }
 
       if (token === null || !isCurrent(session)) {
-        return h('section', { className: 'tc-root', 'aria-label': '游客端' },
-          h('style', null, CSS),
-          h('div', { className: 'tc-scroll tc-scroll-center' },
-            h('div', { className: 'tc-frame tc-slim' },
-              h('div', { className: 'tc-brand' },
-                h('div', { className: 'tc-mark', dangerouslySetInnerHTML: { __html: markSvg() } }),
-                h('div', { className: 'tc-name' }, '智游'),
-                h('span', { className: 'tc-sub2' }, 'AI 定制旅行'))),
-            h('div', { className: 'tc-empty-wrap' },
-              h('div', { className: 'tc-login' },
-                h('div', { className: 'tc-empty-art', dangerouslySetInnerHTML: { __html: ic('compass') } }),
-                h('h1', { className: 't-h1' }, '连接旅游服务'),
-                h('p', { className: 'tc-lead' }, '面板要调用后端的真实规划服务，先登录。'),
-                h('input', { className: 'tc-input', ref: userInput, placeholder: '用户名', autoComplete: 'username' }),
-                h('input', {
-                  className: 'tc-input', ref: passInput, type: 'password',
-                  placeholder: '密码', autoComplete: 'current-password',
-                  onKeyDown: (event) => { if (event.key === 'Enter') doLogin() },
-                }),
-                loginError === '' ? null : h('div', { className: 'tc-err' }, iconNode('alert'), ' ', loginError),
-                h('button', {
-                  type: 'button', className: 'tc-btn primary lg', disabled: busy,
-                  onClick: () => { doLogin() },
-                }, busy ? '登录中…' : '登录'),
-                h('p', { className: 'tc-meta' }, '服务地址 ' + API_BASE)))))
+        return h(AccessPage, {
+          apiBase: API_BASE, register, busy, error: loginError, success: registrationNotice,
+          loginUsername, userInput, passInput, onLogin: doLogin, onRegister: doRegister, onSwitch: switchAccess,
+        })
       }
 
       if (user === null || authError) {
@@ -730,7 +823,7 @@ export function createPlanningPanel(deps) {
       let planningNode = null
       if (step === 'clarify') {
         body = pageClarify({
-          chat, dialog, error, busy, failure, retry: !!retryText,
+          chat, dialog, draftConflict, error, busy, failure, retry: !!retryText,
         })
       } else if (step === 'planning') {
         planningNode = h(PlanningView, {
@@ -751,7 +844,12 @@ export function createPlanningPanel(deps) {
       } else if (step === 'share' && trip !== null) {
         body = pageShare(trip)
       } else {
-        body = pageHome()
+        const home = pageHome()
+        planningNode = h('div', { className: 'tc-frame' },
+          h('section', { className: 'tc-hero' },
+            h('div', { className: 'tc-hero-main', dangerouslySetInnerHTML: { __html: home.planner } }),
+            h(HomeRecommendations, { key: session.generation, session, onUnauthorized: error => expire(session, error) })),
+          h('div', { dangerouslySetInnerHTML: { __html: home.sections } }))
       }
 
       // 失败卡自己承载原因，顶部不再重复一条红条。

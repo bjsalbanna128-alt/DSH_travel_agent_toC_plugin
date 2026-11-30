@@ -1,6 +1,6 @@
 /*
  * 由 build.mjs 从 src/ 生成，不要直接改本文件。
- * 源码模块 23 个；改完跑 node build.mjs 重新生成。
+ * 源码模块 25 个；改完跑 node build.mjs 重新生成。
  * 宿主加载格式：window.__ModuleLoader__.load({ id, factory(hostRequire) })
  */
 window.__ModuleLoader__.load({
@@ -30,6 +30,98 @@ function factory(hostRequire) {
 module.exports = { factory }
     })
 
+    __define("planning/access.js", function (module, exports, __require) {
+/** 智能规划的登录和注册卡片，由面板负责请求和会话。 */
+const { markSvg } = __require('shared/html.js')
+const { CSS, ic } = __require('shared/visual.js')
+
+const ACCESS_CSS = `
+.tc-access .tc-empty-wrap{flex:1 0 auto}
+.tc-access .tc-login{width:100%;box-sizing:border-box}
+.tc-access .tc-access-register{max-width:448px;text-align:left}
+.tc-access-register .tc-empty-art{width:52px;height:52px;border-radius:16px;font-size:27px;margin:0 0 15px}
+.tc-access-register .tc-lead{margin:4px 0 16px}
+.tc-access-field{display:block;margin-bottom:8px}
+.tc-access-field>span{display:block;margin:0 0 5px;color:var(--ink2);font-size:12px;font-weight:700}
+.tc-access-register .tc-input{margin:0}
+.tc-access-switch{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--ink3)}
+.tc-access-link{padding:2px 3px;border:0;background:none;color:#6e5000;font:inherit;font-weight:750;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.tc-access-link:disabled{opacity:.6;cursor:default}
+.tc-access-status{margin:0 0 12px;padding:8px 10px;border-radius:9px;background:#eaf6ef;color:#1e6845;font-size:12.5px}
+.tc-access-register .tc-err{text-align:left;margin:10px 0}
+@media(max-width:520px){.tc-access .tc-login{padding:22px 18px}.tc-access-register .tc-empty-art{margin-bottom:10px}}
+`
+
+function registrationError(fields) {
+  const { username, email, emailInvalid, password, confirmation } = fields
+  if (Array.from(username).length < 2 || Array.from(username).length > 50) return '用户名需为 2–50 个字符'
+  if (!email || emailInvalid) return '请输入有效的邮箱地址'
+  if (Array.from(password).length < 6) return '密码至少 6 个字符'
+  if (new TextEncoder().encode(password).length > 72) return '密码过长，请减少字符后再试'
+  if (password !== confirmation) return '两次输入的密码不一致'
+  return ''
+}
+
+function createAccessPage(React) {
+  const h = React.createElement
+
+  function registerField(label, name, options) {
+    return h('label', { className: 'tc-access-field' },
+      h('span', null, label),
+      h('input', { className: 'tc-input', name, required: true, ...options }))
+  }
+
+  return function AccessPage(props) {
+    const {
+      apiBase, register, busy, error, success, loginUsername, userInput, passInput,
+      onLogin, onRegister, onSwitch,
+    } = props
+    return h('section', { className: 'tc-root tc-access', 'aria-label': '游客端' },
+      h('style', null, CSS + ACCESS_CSS),
+      h('div', { className: 'tc-scroll tc-scroll-center' },
+        h('div', { className: 'tc-frame tc-slim' },
+          h('div', { className: 'tc-brand' },
+            h('div', { className: 'tc-mark', dangerouslySetInnerHTML: { __html: markSvg() } }),
+            h('div', { className: 'tc-name' }, '智游'),
+            h('span', { className: 'tc-sub2' }, 'AI 定制旅行'))),
+        h('div', { className: 'tc-empty-wrap' },
+          h('div', { className: register ? 'tc-login tc-access-register' : 'tc-login' },
+            h('div', { className: 'tc-empty-art', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: ic('compass') } }),
+            h('h1', { className: 't-h1' }, register ? '注册旅游账号' : '连接旅游服务'),
+            h('p', { className: 'tc-lead' }, register ? '创建游客账号，开始规划你的旅行。' : '面板要调用后端的真实规划服务，先登录。'),
+            success && !register ? h('p', { className: 'tc-access-status', role: 'status' }, success) : null,
+            h('form', {
+              key: register ? 'register' : 'login',
+              noValidate: true,
+              'aria-busy': busy,
+              onSubmit: register ? onRegister : (event) => { event.preventDefault(); onLogin() },
+            },
+            register
+              ? h(React.Fragment, null,
+                registerField('用户名', 'username', { autoComplete: 'username', placeholder: '2–50 个字符', autoFocus: true }),
+                registerField('邮箱', 'email', { type: 'email', autoComplete: 'email', placeholder: 'name@example.com' }),
+                registerField('密码', 'password', { type: 'password', autoComplete: 'new-password', placeholder: '至少 6 个字符' }),
+                registerField('确认密码', 'confirmation', { type: 'password', autoComplete: 'new-password', placeholder: '再次输入密码' }))
+              : h(React.Fragment, null,
+                h('input', { className: 'tc-input', ref: userInput, name: 'username', defaultValue: loginUsername,
+                  placeholder: '用户名', 'aria-label': '用户名', autoComplete: 'username' }),
+                h('input', { className: 'tc-input', ref: passInput, name: 'password', type: 'password',
+                  placeholder: '密码', 'aria-label': '密码', autoComplete: 'current-password' })),
+            error ? h('div', { className: 'tc-err', role: 'alert' }, error) : null,
+            h('button', { type: 'submit', className: 'tc-btn primary lg', disabled: busy },
+              register ? (busy ? '注册中…' : '注册') : (busy ? '登录中…' : '登录'))),
+            h('p', { className: 'tc-access-switch' },
+              register ? '已有账号？' : '还没有账号？',
+              h('button', { type: 'button', className: 'tc-access-link', disabled: busy, onClick: onSwitch },
+                register ? '立即登录' : '立即注册')),
+            register ? null : h('p', { className: 'tc-meta' }, '服务地址 ' + apiBase)))))
+  }
+}
+
+
+module.exports = { createAccessPage, registrationError }
+    })
+
     __define("planning/dialog.js", function (module, exports, __require) {
 /** Adopt the server's dialog snapshot and use its exact version when starting. */
 
@@ -52,6 +144,15 @@ function dialogStart(dialog, busy) {
   return { thread_id: dialog.thread_id, turn: dialog.turn }
 }
 
+function draftReplacementConflict(error) {
+  const detail = error?.detail
+  if (error?.status !== 409 || !['draft_exists', 'draft_changed'].includes(detail?.code)) return null
+  const { draft } = detail
+  if (detail.code === 'draft_changed' && draft === null) return detail
+  if (typeof draft?.id !== 'string' || !draft.id || !Number.isInteger(draft.version) || draft.version < 1) return null
+  return detail
+}
+
 function renderFormMessage(form) {
   const parts = []
   if (form.departure_city) parts.push('从' + form.departure_city + '出发')
@@ -64,7 +165,7 @@ function renderFormMessage(form) {
 }
 
 
-module.exports = { acceptDialogReply, dialogStart, renderFormMessage }
+module.exports = { acceptDialogReply, dialogStart, draftReplacementConflict, renderFormMessage }
     })
 
     __define("planning/failure.js", function (module, exports, __require) {
@@ -167,9 +268,11 @@ const { API_BASE } = __require('shared/api.js')
       const detail = data === null || data === undefined
         ? ''
         : (typeof data === 'string' ? data : (data.detail || data.message || data.error || ''))
-      const message = typeof detail === 'string' && detail !== '' ? detail : '请求失败（HTTP ' + status + '）'
+      const text = typeof detail === 'string' ? detail : detail?.message
+      const message = typeof text === 'string' && text !== '' ? text : '请求失败（HTTP ' + status + '）'
       const error = new Error(message)
       error.status = status
+      error.detail = detail
       return error
     }
 
@@ -235,6 +338,10 @@ const { API_BASE } = __require('shared/api.js')
 
     function apiLogin(username, password, signal) {
       return apiCall('POST', '/api/v1/auth/login', { body: { username, password }, signal })
+    }
+
+    function apiRegister(username, email, password, signal) {
+      return apiCall('POST', '/api/v1/auth/register', { body: { username, email, password }, signal, timeoutMs: 15000 })
     }
 
     function apiGetTrip(token, tripId, signal) {
@@ -332,7 +439,7 @@ const { API_BASE } = __require('shared/api.js')
 
 
 
-module.exports = { API_BASE, CLARIFY_TIMEOUT_MS, STREAM_TIMEOUT_MS, WEB_BASE, apiCall, apiClarify, apiDecide, apiGetTrip, apiLogin, apiPlan, apiStream, armWait, timeoutError }
+module.exports = { API_BASE, CLARIFY_TIMEOUT_MS, STREAM_TIMEOUT_MS, WEB_BASE, apiCall, apiClarify, apiDecide, apiGetTrip, apiLogin, apiPlan, apiRegister, apiStream, armWait, timeoutError }
     })
 
     __define("planning/mascot.js", function (module, exports, __require) {
@@ -688,7 +795,7 @@ const { escapeHtml } = __require('shared/html.js')
     function pageHome() {
       const chips = [
         ['users', '和兄弟去成都 3 天'], ['heart', '带爸妈去三亚 5 天'],
-        ['cup', '一个人去大理 4 天'], ['utensils', '闺蜜上海 4 天逛街']
+        ['cup', '一个人去大理 4 天'], ['utensils', '和闺蜜去上海逛街 4 天']
       ].map(([g, txt]) => '<button type="button" class="tc-chip" data-act="fill" data-fill="' + txt + '">' + ic(g) + txt + '</button>').join('')
 
       const select = (field, label, options) => '<div class="tc-cond"><div class="k">' + label + '</div>' +
@@ -697,20 +804,18 @@ const { escapeHtml } = __require('shared/html.js')
         options.map((opt) => '<option value="' + opt[0] + '">' + opt[1] + '</option>').join('') +
         '</select>' + ic('chevdown') + '</div></div>'
 
-      const prods = PRODUCTS.map((p) => '<article class="tc-pcard" data-act="fill" data-fill="' + p.name.split(' · ')[0] + '">' +
+      const prods = PRODUCTS.map((p) => '<article class="tc-pcard" data-act="fill" data-fill="想去' + p.name.split(' · ')[0] + '">' +
         '<div class="tc-art">' + art(p.scene, 300, 150) + '</div>' +
         '<div class="bd"><div class="ttl">' + p.name + '</div>' +
         '<div class="mt">' + ic('pin') + p.place + '</div>' +
         '<div class="rw"><div class="tc-price"><span class="c">¥</span><span class="n">' + p.price + '</span><span class="u">起/人</span></div>' +
         '<span class="sold">' + p.sold + '</span></div></div></article>').join('')
 
-      const dests = DESTS.map((d) => '<div class="tc-dcard" data-act="fill" data-fill="' + d.name + '">' +
+      const dests = DESTS.map((d) => '<div class="tc-dcard" data-act="fill" data-fill="想去' + d.name + '">' +
         '<div class="tc-art">' + art(d.scene, 200, 120) + '</div><div class="tc-scrim b"></div>' +
         '<div class="lb">' + d.name + '<small>' + d.n + '</small></div></div>').join('')
 
-      return '<div class="tc-frame">' +
-        '<section class="tc-hero">' +
-        '<div class="tc-hero-main">' +
+      const planner =
         '<span class="tc-eyebrow">' + ic('sparkle') + '小游旅行助手</span>' +
         '<h1 class="t-h1">聊聊你的旅行打算</h1>' +
         '<p class="tc-lead">可以先说你想去哪，也可以一起商量。信息齐备后，由你决定何时开始规划。</p>' +
@@ -719,22 +824,15 @@ const { escapeHtml } = __require('shared/html.js')
         '<button type="button" class="tc-mini">' + ic('moon') + '</button>' +
         '<button type="button" class="tc-go" data-act="start">' + ic('plane') + '</button></div></div>' +
         '<div class="tc-chips">' + chips + '</div>' +
-        '<div class="tc-fine"><span>真实库存校验</span><i></i><span>逐日景点 / 酒店 / 餐厅</span><i></i><span>生成后可继续调整</span><i></i><span>路书可分享</span></div>' +
-        '</div>' +
-        '<aside class="tc-hero-side"><div class="tc-art">' + art('banner', 400, 460) + '</div>' +
-        '<div class="tc-scrim t"></div><div class="tc-scrim b"></div>' +
-        '<div class="tc-side-txt"><div class="k">THIS WEEK</div><div class="big">5 天<br>能去哪？</div>' +
-        '<div class="sm">让 AI 帮你把价格、余位、路线一次算清</div></div>' +
-        '<div class="tc-side-btm"><div class="tc-dots"><i class="on"></i><i></i><i></i></div><span class="n">示例数据 · 未接库存</span></div>' +
-        '</aside></section>' +
-
+        '<div class="tc-fine"><span>真实库存校验</span><i></i><span>逐日景点 / 酒店 / 餐厅</span><i></i><span>生成后可继续调整</span><i></i><span>路书可分享</span></div>'
+      const sections =
         '<div class="tc-sec"><h2 class="t-h2">为你推荐</h2><span class="more">点击可填入目的地 ' + ic('refresh') + '</span></div>' +
         '<div class="tc-prod">' + prods + '</div>' +
 
         '<div class="tc-sec"><h2 class="t-h2">热门目的地</h2><span class="more">全部 36 个 ' + ic('chevright') + '</span></div>' +
         '<div class="tc-dests">' + dests + '</div>' +
-        '<div style="height:26px"></div>' +
-        '</div>'
+        '<div style="height:26px"></div>'
+      return { planner, sections }
     }
 
     /* ---------- 需求澄清：多轮对话，齐了才放行 ---------- */
@@ -768,6 +866,20 @@ const { escapeHtml } = __require('shared/html.js')
         '<span class="tc-tag y">待确认：' + escapeHtml(fieldLabel(item.field)) + '</span>').join('')
 
       const ready = dialogStart(snapshot, false) !== null
+      const draftConflict = st.draftConflict
+      const previousDraft = draftConflict?.draft
+      const disabled = st.busy ? ' disabled' : ''
+      const startActions = previousDraft
+        ? '<div role="group" aria-label="处理待确认草稿">' +
+          '<p role="status">' + (draftConflict.code === 'draft_changed' ? '待确认草稿已变化，请重新选择。' : '') +
+          '已有待确认草稿《' + escapeHtml(previousDraft.title || '未命名') + '》。新草稿生成成功后，原草稿才会归档。</p>' +
+          '<div class="tc-ready-actions">' +
+          '<button type="button" class="tc-btn line" data-act="continue-conflicting-draft"' + disabled + '>继续原草稿</button>' +
+          '<button type="button" class="tc-btn primary" data-act="replace-conflicting-draft"' + disabled + '>同意替换并开始</button>' +
+          '<button type="button" class="tc-btn line" data-act="dismiss-draft-conflict"' + disabled + '>暂不开始</button>' +
+          '</div></div>'
+        : '<button type="button" class="tc-btn primary" data-act="plan-from-dialog"' + disabled + '>' +
+          (st.busy ? '规划中…' : ic('plane') + '开始规划') + '</button>'
       const failed = st.failure !== null && st.failure !== undefined
       const err = !failed && st.error
         ? '<div class="tc-err">' + ic('alert') + '<div>' + escapeHtml(st.error) + '</div></div>'
@@ -782,8 +894,7 @@ const { escapeHtml } = __require('shared/html.js')
         (!failed && ready
           ? '<div class="tc-ready"><div class="tc-ready-t">' + ic('check') + '需求已齐，可以开始规划</div>' +
             '<p>' + escapeHtml(snapshot.planning_summary) + '</p>' +
-            '<button type="button" class="tc-btn primary" data-act="plan-from-dialog"' + (st.busy ? ' disabled' : '') + '>' +
-            (st.busy ? '规划中…' : ic('plane') + '开始规划') + '</button></div>'
+            startActions + '</div>'
           : '') +
         (failed ? '' :
           '<div class="tc-dock"><div class="bx"><input data-clarify maxlength="4000" aria-label="和小游聊天" placeholder="' +
@@ -805,6 +916,7 @@ const { escapeHtml } = __require('shared/html.js')
       const map = {
         destination: '目的地', days: '天数', budget_total: '预算',
         departure_city: '出发地', traveler_count: '出行人数', travel_time: '出发日期', intent: '调整还是重开',
+        city_role: '城市是出发地还是目的地',
       }
       return map[field] || field
     }
@@ -1006,7 +1118,8 @@ module.exports = { flowBar, pageBook, pageClarify, pageHome, pagePlanPreview, pa
     __define("planning/panel.js", function (module, exports, __require) {
 /** 智能规划面板组件。React 由宿主注入，本模块不自带。 */
 
-const { API_BASE, WEB_BASE, apiCall, apiClarify, apiDecide, apiGetTrip, apiLogin, apiPlan } = __require('planning/http.js')
+const { API_BASE, WEB_BASE, apiCall, apiClarify, apiDecide, apiGetTrip, apiLogin, apiPlan, apiRegister } = __require('planning/http.js')
+const { createAccessPage, registrationError } = __require('planning/access.js')
 const { tripView } = __require('planning/model.js')
 const { flowBar, pageBook, pageClarify, pageHome, pagePlanPreview, pageProposal, pageShare, topbar } = __require('planning/pages.js')
 const { fakeProgress, haltSteps, initialPlanning, planningReduce } = __require('planning/steps.js')
@@ -1014,9 +1127,9 @@ const { isPlanningBusy, readRecentTrip, rememberPanel, saveRecentTrip, setPlanni
 const { beginSession, currentSession, endSession, isCurrent, onSessionChange, patchUser, verifySession } = __require('shared/api.js')
 const { FAIL_INTERRUPTED, buildFailure, classifyFailure } = __require('planning/failure.js')
 const { createPlanningView } = __require('planning/view.js')
+const { createHomeRecommendations } = __require('planning/recommendations.js')
 const { canNavigate, isConfirmedTrip } = __require('planning/nav.js')
-const { acceptDialogReply, dialogStart, renderFormMessage } = __require('planning/dialog.js')
-const { markSvg } = __require('shared/html.js')
+const { acceptDialogReply, dialogStart, draftReplacementConflict, renderFormMessage } = __require('planning/dialog.js')
 const { CSS, art, ic } = __require('shared/visual.js')
 
 function createPlanningPanel(deps) {
@@ -1024,6 +1137,8 @@ function createPlanningPanel(deps) {
   const h = React.createElement
   const { useEffect, useRef, useState } = React
   const PlanningView = createPlanningView(deps)
+  const HomeRecommendations = createHomeRecommendations(React)
+  const AccessPage = createAccessPage(React)
   // ic() 返回的是 SVG 标记字符串：必须以 HTML 注入，不能当文本子节点，否则会把整段标签显示出来。
   const iconNode = (name) => h('span', {
     className: 'tc-ic',
@@ -1055,12 +1170,16 @@ function createPlanningPanel(deps) {
       const [busy, setBusy] = useState(false)
       const [day, setDay] = useState(1)
       const [loginError, setLoginError] = useState('')
+      const [register, setRegister] = useState(false)
+      const [loginUsername, setLoginUsername] = useState('')
+      const [registrationNotice, setRegistrationNotice] = useState('')
       const [restorable, setRestorable] = useState(null)
       const [pendingFeedback, setPendingFeedback] = useState('')
       const [chat, setChat] = useState([])
       const [dialog, setDialog] = useState(null)
       const [dialogThreadId, setDialogThreadId] = useState('')
       const [retryText, setRetryText] = useState('')
+      const [draftConflict, setDraftConflict] = useState(null)
 
       const rootRef = useRef(null)
       // 每次「重新规划 / 新一轮发起」加一；旧请求回来时序号已变，直接丢弃，不能改写新轮状态。
@@ -1178,12 +1297,16 @@ function createPlanningPanel(deps) {
           setUser(null)
           setBusy(false)
           setLoginError('')
+          setRegister(false)
+          setLoginUsername('')
+          setRegistrationNotice('')
           setAuthError('')
           setStep('home')
           setChat([])
           setDialog(null)
           setDialogThreadId('')
           setRetryText('')
+          setDraftConflict(null)
           setPendingFeedback('')
           setTrip(null)
           setTripMeta(null)
@@ -1210,7 +1333,7 @@ function createPlanningPanel(deps) {
       }, [])
 
       const doLogin = async () => {
-        if (!active() || session.token || authRef.current) return
+        if (!active() || session.token || register || authRef.current) return
         const username = userInput.current?.value.trim() || ''
         const password = passInput.current?.value || ''
         if (!username || !password) { setLoginError('请填写用户名和密码'); return }
@@ -1218,11 +1341,56 @@ function createPlanningPanel(deps) {
         authRef.current = controller
         setBusy(true)
         setLoginError('')
+        setRegistrationNotice('')
         try {
           const result = await apiLogin(username, password, controller.signal)
           if (active() && !controller.signal.aborted) beginSession(result.access_token, result, session)
         } catch (error) {
           if (active() && !controller.signal.aborted) setLoginError(error.message || '登录失败')
+        } finally {
+          if (authRef.current === controller) {
+            authRef.current = null
+            if (active()) setBusy(false)
+          }
+        }
+      }
+
+      const switchAccess = () => {
+        if (!active() || session.token || authRef.current) return
+        if (!register) setLoginUsername(userInput.current?.value.trim() || '')
+        setLoginError('')
+        setRegistrationNotice('')
+        setRegister(!register)
+      }
+
+      const doRegister = async (event) => {
+        event.preventDefault()
+        if (!active() || session.token || !register || authRef.current) return
+        const form = event.currentTarget.elements
+        const username = form.namedItem('username').value.trim()
+        const emailInput = form.namedItem('email')
+        const email = emailInput.value.trim()
+        const password = form.namedItem('password').value
+        const confirmation = form.namedItem('confirmation').value
+        const invalid = registrationError({ username, email, emailInvalid: emailInput.validity.typeMismatch, password, confirmation })
+        if (invalid) { setLoginError(invalid); return }
+        const controller = new AbortController()
+        authRef.current = controller
+        setBusy(true)
+        setLoginError('')
+        try {
+          await apiRegister(username, email, password, controller.signal)
+          if (!active() || controller.signal.aborted) return
+          setLoginUsername(username)
+          setRegistrationNotice('注册成功，请登录')
+          setRegister(false)
+        } catch (error) {
+          if (!active() || controller.signal.aborted) return
+          const message = error.status === 409 ? error.message
+            : error.status === 422 ? '请检查邮箱格式和表单内容'
+            : error.status === 400 ? '请检查用户名和密码长度'
+            : '暂时未收到注册结果。如果账号已创建，可返回登录尝试。'
+          setLoginError(message)
         } finally {
           if (authRef.current === controller) {
             authRef.current = null
@@ -1304,6 +1472,7 @@ function createPlanningPanel(deps) {
         setChat(next)
         setBusy(true)
         setError('')
+        setDraftConflict(null)
         setFailure(null)
         setRetryText('')
         const controller = new AbortController()
@@ -1336,12 +1505,12 @@ function createPlanningPanel(deps) {
       }
 
       /* 需求齐了 → 真跑规划（travel_request 用澄清结果，不再用首页下拉的默认值） */
-      const planFromDialog = async () => {
+      const planFromDialog = async (replaceDraft = null) => {
         const source = dialogStart(dialog, busy || inFlightRef.current)
-        if (source) await runPlan(dialog, source)
+        if (source) await runPlan(dialog, source, replaceDraft)
       }
 
-      const runPlan = async (snapshot, source) => {
+      const runPlan = async (snapshot, source, replaceDraft) => {
         if (!active() || inFlightRef.current) return
         inFlightRef.current = true
         runRef.current += 1
@@ -1355,6 +1524,7 @@ function createPlanningPanel(deps) {
         setError('')
         setNotice('')
         setRestorable(null)
+        setDraftConflict(null)
         setBusy(true)
         markBusy()
         setFailure(null)
@@ -1365,8 +1535,13 @@ function createPlanningPanel(deps) {
         const controller = new AbortController()
         abortRef.current = controller
         try {
+          const payload = { thread_id: tid, dialog_ref: source }
+          if (replaceDraft) {
+            payload.replace_draft_id = replaceDraft.id
+            payload.replace_draft_version = replaceDraft.version
+          }
           const terminal = await apiPlan(
-            { thread_id: tid, dialog_ref: source },
+            payload,
             token,
             (event, data) => { if (!stale()) applyEvent(event, data) },
             controller.signal,
@@ -1386,14 +1561,14 @@ function createPlanningPanel(deps) {
             setFailure(classifyFailure(null, 'plan'))
             return
           }
-          const payload = terminal.data || {}
+          const result = terminal.data || {}
           const meta = {
-            id: payload.trip_id,
-            threadId: payload.thread_id || tid,
-            version: payload.version,
-            status: payload.status,
+            id: result.trip_id,
+            threadId: result.thread_id || tid,
+            version: result.version,
+            status: result.status,
           }
-          const view = tripView(Object.assign({}, payload, { thread_id: meta.threadId }))
+          const view = tripView(Object.assign({}, result, { thread_id: meta.threadId }))
           setTrip(view)
           setTripMeta(meta)
           saveRecentTrip(session, meta)
@@ -1402,8 +1577,12 @@ function createPlanningPanel(deps) {
         } catch (error) {
           if (stale() || expire(session, error)) return
           if (error?.status === 409) {
-            setDialog({ ...snapshot, action: 'ask', planning_summary: null })
-            setError(error.message)
+            const conflict = draftReplacementConflict(error)
+            if (conflict?.draft) setDraftConflict(conflict)
+            else {
+              if (!conflict) setDialog({ ...snapshot, action: 'ask', planning_summary: null })
+              setError(error.message)
+            }
             setStep('clarify')
             return
           }
@@ -1422,6 +1601,43 @@ function createPlanningPanel(deps) {
             setBusy(false)
             releaseBusy()
             abortRef.current = null
+          }
+        }
+      }
+
+      const continueConflictingDraft = async () => {
+        const draft = draftConflict?.draft
+        if (!draft || !active() || busy || inFlightRef.current) return
+        inFlightRef.current = true
+        setBusy(true)
+        setError('')
+        const controller = new AbortController()
+        abortRef.current = controller
+        const stale = () => !active() || controller.signal.aborted
+        try {
+          const found = await apiGetTrip(token, draft.id, controller.signal)
+          if (stale()) return
+          const view = tripView(found)
+          const meta = { id: view.id, version: view.version, threadId: view.threadId, status: view.status }
+          setTrip(view)
+          setTripMeta(meta)
+          if (view.status !== 'archived') saveRecentTrip(session, meta)
+          setDraftConflict(null)
+          setDay(1)
+          setStep(view.status === 'draft' ? 'proposal' : 'book')
+        } catch (error) {
+          if (stale() || expire(session, error)) return
+          if (error.status === 404) {
+            setDraftConflict(null)
+            setError('原草稿已不可访问，请重新点击开始规划。')
+          } else {
+            setError('暂时打不开原草稿，请重试。')
+          }
+        } finally {
+          if (!stale()) {
+            abortRef.current = null
+            inFlightRef.current = false
+            setBusy(false)
           }
         }
       }
@@ -1509,6 +1725,7 @@ function createPlanningPanel(deps) {
         setChat([])
         setDialog(null)
         setRetryText('')
+        setDraftConflict(null)
         setDialogThreadId(null)
         setPendingFeedback('')
         setTrip(null)
@@ -1624,6 +1841,15 @@ function createPlanningPanel(deps) {
           return
         }
         if (act === 'plan-from-dialog') { planFromDialog(); return }
+        if (act === 'continue-conflicting-draft') { continueConflictingDraft(); return }
+        if (act === 'replace-conflicting-draft') {
+          if (draftConflict?.draft) planFromDialog(draftConflict.draft)
+          return
+        }
+        if (act === 'dismiss-draft-conflict') {
+          if (!inFlightRef.current) { setDraftConflict(null); setError('') }
+          return
+        }
         // 确认 / 调整只属于第 3 步的草稿；定稿后的旧动作一律无效（不改阶段、不发请求）。
         if (act === 'approve') { decide('approve', ''); return }
         if (act === 'adjust') {
@@ -1695,31 +1921,10 @@ function createPlanningPanel(deps) {
       }
 
       if (token === null || !isCurrent(session)) {
-        return h('section', { className: 'tc-root', 'aria-label': '游客端' },
-          h('style', null, CSS),
-          h('div', { className: 'tc-scroll tc-scroll-center' },
-            h('div', { className: 'tc-frame tc-slim' },
-              h('div', { className: 'tc-brand' },
-                h('div', { className: 'tc-mark', dangerouslySetInnerHTML: { __html: markSvg() } }),
-                h('div', { className: 'tc-name' }, '智游'),
-                h('span', { className: 'tc-sub2' }, 'AI 定制旅行'))),
-            h('div', { className: 'tc-empty-wrap' },
-              h('div', { className: 'tc-login' },
-                h('div', { className: 'tc-empty-art', dangerouslySetInnerHTML: { __html: ic('compass') } }),
-                h('h1', { className: 't-h1' }, '连接旅游服务'),
-                h('p', { className: 'tc-lead' }, '面板要调用后端的真实规划服务，先登录。'),
-                h('input', { className: 'tc-input', ref: userInput, placeholder: '用户名', autoComplete: 'username' }),
-                h('input', {
-                  className: 'tc-input', ref: passInput, type: 'password',
-                  placeholder: '密码', autoComplete: 'current-password',
-                  onKeyDown: (event) => { if (event.key === 'Enter') doLogin() },
-                }),
-                loginError === '' ? null : h('div', { className: 'tc-err' }, iconNode('alert'), ' ', loginError),
-                h('button', {
-                  type: 'button', className: 'tc-btn primary lg', disabled: busy,
-                  onClick: () => { doLogin() },
-                }, busy ? '登录中…' : '登录'),
-                h('p', { className: 'tc-meta' }, '服务地址 ' + API_BASE)))))
+        return h(AccessPage, {
+          apiBase: API_BASE, register, busy, error: loginError, success: registrationNotice,
+          loginUsername, userInput, passInput, onLogin: doLogin, onRegister: doRegister, onSwitch: switchAccess,
+        })
       }
 
       if (user === null || authError) {
@@ -1736,7 +1941,7 @@ function createPlanningPanel(deps) {
       let planningNode = null
       if (step === 'clarify') {
         body = pageClarify({
-          chat, dialog, error, busy, failure, retry: !!retryText,
+          chat, dialog, draftConflict, error, busy, failure, retry: !!retryText,
         })
       } else if (step === 'planning') {
         planningNode = h(PlanningView, {
@@ -1757,7 +1962,12 @@ function createPlanningPanel(deps) {
       } else if (step === 'share' && trip !== null) {
         body = pageShare(trip)
       } else {
-        body = pageHome()
+        const home = pageHome()
+        planningNode = h('div', { className: 'tc-frame' },
+          h('section', { className: 'tc-hero' },
+            h('div', { className: 'tc-hero-main', dangerouslySetInnerHTML: { __html: home.planner } }),
+            h(HomeRecommendations, { key: session.generation, session, onUnauthorized: error => expire(session, error) })),
+          h('div', { dangerouslySetInnerHTML: { __html: home.sections } }))
       }
 
       // 失败卡自己承载原因，顶部不再重复一条红条。
@@ -1800,6 +2010,210 @@ function createPlanningPanel(deps) {
 
 
 module.exports = { createPlanningPanel }
+    })
+
+    __define("planning/recommendations.js", function (module, exports, __require) {
+/** 智能规划首页右侧轮播，共用游客推荐接口及投放顺序。 */
+const { API_BASE, apiCall } = __require('planning/http.js')
+const { isCurrent } = __require('shared/api.js')
+const { art } = __require('shared/visual.js')
+
+const PATH = '/api/v1/recommendations'
+const ROTATE_MS = 6000
+const TIMEOUT_MS = 12000
+const COVER_CACHE_SIZE = 4
+const COVER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
+async function loadRecommendations(token, signal) {
+  const items = await apiCall('GET', PATH, { token, signal, timeoutMs: TIMEOUT_MS })
+  if (!Array.isArray(items)) throw new Error('推荐列表格式无效')
+  return items.filter(item => item && typeof item.id === 'string' &&
+    typeof item.title === 'string' && item.title.trim() &&
+    typeof item.place === 'string' && typeof item.short_text === 'string' && typeof item.cover_url === 'string' &&
+    expectedCoverPath(item) === item.cover_url)
+}
+
+function expectedCoverPath(item) {
+  if (!/^[a-zA-Z0-9-]+$/.test(item.id) || !Number.isSafeInteger(item.version) || item.version < 1) return null
+  return PATH + '/' + item.id + '/versions/' + item.version + '/cover'
+}
+
+async function loadRecommendationCover(item, token, signal) {
+  const path = expectedCoverPath(item)
+  if (!path || item.cover_url !== path) throw new Error('推荐封面地址无效')
+  const response = await fetch(API_BASE + path, {
+    headers: { Authorization: 'Bearer ' + token },
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+  })
+  if (!response.ok) {
+    const error = new Error('推荐封面读取失败')
+    error.status = response.status
+    throw error
+  }
+  const blob = await response.blob()
+  if (!COVER_TYPES.has(blob.type) || !blob.size) throw new Error('推荐封面格式无效')
+  return blob
+}
+
+const RECOMMENDATIONS_CSS = `
+.tc-rec .tc-art img{width:100%;height:100%;object-fit:cover;display:block}
+.tc-rec .tc-scrim.t{background:linear-gradient(180deg,rgba(10,19,33,.87),rgba(10,19,33,.72) 33%,rgba(10,19,33,.35) 76%,rgba(10,19,33,.12))}
+.tc-rec .tc-scrim.b{background:linear-gradient(0deg,rgba(10,19,33,.88),transparent 35%)}
+.tc-rec .tc-side-txt{bottom:56px;overflow:auto;overflow-wrap:anywhere}
+.tc-rec .tc-side-txt .k{letter-spacing:1px}
+.tc-rec .tc-side-txt .big{margin:7px 0 0;font-size:26px}
+.tc-rec .tc-side-txt .sm{font-size:13px;line-height:1.55}
+.tc-rec .tc-side-btm{bottom:12px}
+.tc-rec .tc-dots{min-width:0;overflow-x:auto;padding:3px 2px}
+.tc-rec .tc-rec-dot{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:none;cursor:pointer;border-radius:6px}
+.tc-rec .tc-rec-dot::after{content:'';width:6px;height:6px;border-radius:50%;background:#fff8}
+.tc-rec .tc-rec-dot[aria-current=true]::after{width:14px;border-radius:3px;background:#fff}
+.tc-rec .tc-rec-control{flex:none;min-height:28px;padding:2px 8px;background:#172a43;border:1px solid #ffffff65;color:white;border-radius:7px;cursor:pointer;font:inherit}
+.tc-rec button:focus-visible{outline:2px solid #ffd64a;outline-offset:1px}
+.tc-rec .tc-art img{animation:tc-rec-enter .25s ease-out}
+@keyframes tc-rec-enter{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.tc-rec .tc-art img{animation:none}}
+`
+
+function createHomeRecommendations(React) {
+  const { createElement: h, useEffect, useRef, useState } = React
+  const illustration = art('banner', 400, 460)
+
+  return function HomeRecommendations({ session, onUnauthorized }) {
+    const [items, setItems] = useState([])
+    const [status, setStatus] = useState('loading')
+    const [attempt, setAttempt] = useState(0)
+    const [position, setPosition] = useState(0)
+    const [cover, setCover] = useState(null)
+    const [paused, setPaused] = useState(false)
+    const [hovered, setHovered] = useState(false)
+    const [focused, setFocused] = useState(false)
+    const [visible, setVisible] = useState(() => !document.hidden)
+    const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    const coverCache = useRef(new Map())
+    const unauthorized = useRef(onUnauthorized)
+    unauthorized.current = onUnauthorized
+    const index = position < items.length ? position : 0
+    const item = items[index]
+
+    useEffect(() => {
+      const controller = new AbortController()
+      const { signal } = controller
+      const active = () => !signal.aborted && isCurrent(session)
+      setStatus('loading')
+      loadRecommendations(session.token, signal).then(list => {
+        if (!active()) return
+        setPosition(0)
+        setItems(list)
+        setStatus('ready')
+      }).catch(error => {
+        if (!active()) return
+        if (error.status === 401) unauthorized.current(error)
+        else setStatus('failed')
+      })
+      return () => controller.abort()
+    }, [session, attempt])
+
+    useEffect(() => {
+      if (!item) return undefined
+      const cache = coverCache.current
+      const cached = cache.get(item)
+      if (cached) {
+        cache.delete(item)
+        cache.set(item, cached)
+        setCover({ item, url: cached })
+        return undefined
+      }
+      const controller = new AbortController()
+      const { signal } = controller
+      const active = () => !signal.aborted && isCurrent(session)
+      loadRecommendationCover(item, session.token, signal).then(blob => {
+        if (!active()) return
+        const url = URL.createObjectURL(blob)
+        cache.set(item, url)
+        if (cache.size > COVER_CACHE_SIZE) {
+          const oldest = cache.keys().next().value
+          URL.revokeObjectURL(cache.get(oldest))
+          cache.delete(oldest)
+        }
+        setCover({ item, url })
+      }).catch(error => {
+        if (!active()) return
+        if (error.status === 401) unauthorized.current(error)
+        if (error.status === 404) setItems(list => list.filter(entry => entry !== item))
+      })
+      return () => controller.abort()
+    }, [item, session])
+
+    useEffect(() => {
+      const cache = coverCache.current
+      return () => {
+        for (const url of cache.values()) URL.revokeObjectURL(url)
+        cache.clear()
+      }
+    }, [session])
+
+    useEffect(() => {
+      const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+      const syncMotion = () => setReducedMotion(motion.matches)
+      const syncVisibility = () => setVisible(!document.hidden)
+      motion.addEventListener('change', syncMotion)
+      document.addEventListener('visibilitychange', syncVisibility)
+      return () => {
+        motion.removeEventListener('change', syncMotion)
+        document.removeEventListener('visibilitychange', syncVisibility)
+      }
+    }, [])
+
+    useEffect(() => {
+      if (items.length < 2 || paused || hovered || focused || !visible || reducedMotion) return undefined
+      const next = setTimeout(() => { if (isCurrent(session)) setPosition((index + 1) % items.length) }, ROTATE_MS)
+      return () => clearTimeout(next)
+    }, [index, items.length, paused, hovered, focused, visible, reducedMotion, session])
+
+    const background = item && cover?.item === item
+      ? h('div', { className: 'tc-art', 'aria-hidden': 'true' }, h('img', {
+        key: cover.url, src: cover.url, alt: '', onError: () => {
+          const cache = coverCache.current
+          if (cache.get(item) === cover.url) cache.delete(item)
+          URL.revokeObjectURL(cover.url)
+          setCover(current => current?.url === cover.url ? null : current)
+        },
+      }))
+      : h('div', { className: 'tc-art', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: illustration } })
+
+    return h('aside', {
+      className: 'tc-hero-side tc-rec', 'aria-label': '运营推荐',
+      onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false),
+      onFocus: () => setFocused(true),
+      onBlur: event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) },
+    },
+    h('style', null, RECOMMENDATIONS_CSS),
+    background,
+    h('div', { className: 'tc-scrim t' }),
+    h('div', { className: 'tc-scrim b' }),
+    h('div', { className: 'tc-side-txt' },
+      h('div', { className: 'k' }, item ? item.place : '旅行灵感'),
+      h('h2', { className: 'big' }, item ? item.title : '5 天能去哪？'),
+      h('div', { className: 'sm', role: item ? undefined : 'status' }, item ? item.short_text
+        : status === 'loading' ? '正在加载推荐…' : status === 'failed' ? '推荐暂时加载失败' : '暂无推荐')),
+    status === 'failed' || items.length > 1 ? h('div', { className: 'tc-side-btm' },
+      status === 'failed' ? h('button', { type: 'button', className: 'tc-rec-control', onClick: () => setAttempt(value => value + 1) }, '重试推荐')
+        : h(React.Fragment, null,
+          h('div', { className: 'tc-dots', role: 'group', 'aria-label': '选择推荐' },
+            items.map((entry, number) => h('button', {
+              key: entry.id, type: 'button', className: 'tc-rec-dot', 'aria-label': '显示推荐 ' + (number + 1) + '：' + entry.title,
+              'aria-current': number === index ? 'true' : undefined, onClick: () => setPosition(number),
+            }))),
+          reducedMotion ? null : h('button', { type: 'button', className: 'tc-rec-control', onClick: () => setPaused(value => !value) },
+            paused ? '继续轮播' : '暂停轮播'))) : null)
+  }
+}
+
+
+module.exports = { createHomeRecommendations, loadRecommendationCover, loadRecommendations }
     })
 
     __define("planning/steps.js", function (module, exports, __require) {
@@ -4018,9 +4432,6 @@ module.exports = { MODE_KEY, NS, PANEL_ID }
 .tc-side-txt .sm{font-size:11.5px;opacity:.92;margin-top:7px}
 .tc-side-btm{position:absolute;left:22px;right:18px;bottom:18px;display:flex;align-items:center;gap:9px;color:#fff;font-size:11px}
 .tc-dots{display:flex;gap:4px}
-.tc-dots i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.45)}
-.tc-dots i.on{width:14px;border-radius:2px;background:#fff}
-.tc-side-btm .n{margin-left:auto;opacity:.85}
 .tc-prod{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .tc-pcard{background:var(--wht);border-radius:var(--r-md);overflow:hidden;box-shadow:var(--sh1);cursor:pointer;
  transition:transform .16s ease,box-shadow .16s ease}
@@ -4317,6 +4728,7 @@ module.exports = { MODE_KEY, NS, PANEL_ID }
 .tc-ready-t{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:750;color:#0B7F4F}
 .tc-ready-t .tc-ic{font-size:15px}
 .tc-ready .tc-btn{margin-top:10px}
+.tc-ready-actions{display:flex;flex-wrap:wrap;gap:8px}
 .tc-chat .tc-msg .bub{white-space:normal;word-break:break-word}
 .tc-dock .bx input:disabled{color:var(--ink4)}
 

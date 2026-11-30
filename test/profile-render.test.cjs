@@ -125,6 +125,10 @@ global.fetch = async (url, init) => {
     const account = entry.body.username === A.username ? A : B
     return ok({ ...account, access_token: account === A ? 'a' : 'b' })
   }
+  if (pathname.endsWith('/auth/register')) {
+    if (entry.body.username === A.username) return ok({ detail: '用户名已被注册' }, 409)
+    return ok({ user_id: 'new-id', username: entry.body.username, role: 'tourist', access_token: 'register-response-token' })
+  }
   if (pathname.endsWith('/auth/me')) return token ? ok(token === 'a' ? A : B) : ok({}, 401)
   if (pathname.endsWith('/chat/clarify')) return ok({
     action: 'ready', thread_id: entry.body.thread_id, turn: 1, segment_start_turn: 1,
@@ -317,11 +321,48 @@ function storageChange(S, record) {
   recovering.unmount()
 
   const loggedOut = mount(createPlanningPanel({ React: ReactShim }))
-  const inputNodes = byClass(loggedOut.frame, 'tc-input')
+  const accessTree = () => {
+    const panel = loggedOut.render()
+    return panel.type(panel.props)
+  }
+  const submitAccess = (node, values = {}) => {
+    let form
+    walk(node, element => { if (element.type === 'form') form = element })
+    return form.props.onSubmit({
+      preventDefault() {},
+      currentTarget: { elements: { namedItem: name => ({ value: values[name] || '', validity: {} }) } },
+    })
+  }
+  clickText(accessTree(), '立即注册')()
+  check('登录卡可进入注册卡', textOf(accessTree()).includes('注册旅游账号'))
+  clickText(accessTree(), '立即登录')()
+  check('注册卡可返回原登录卡', textOf(accessTree()).includes('连接旅游服务'))
+  clickText(accessTree(), '立即注册')()
+  const registerFields = { username: '新用户', email: 'example@example.net', password: 'fixture-only', confirmation: 'fixture-only' }
+  const requestCount = calls.length
+  await submitAccess(accessTree(), { ...registerFields, confirmation: '不同密码' })
+  check('确认密码不匹配时不发请求', calls.length === requestCount && textOf(accessTree()).includes('两次输入的密码不一致'))
+  await submitAccess(accessTree(), { ...registerFields, password: '界'.repeat(25), confirmation: '界'.repeat(25) })
+  check('按 UTF-8 字节限制 bcrypt 密码长度', calls.length === requestCount && textOf(accessTree()).includes('密码过长'))
+  await submitAccess(accessTree(), { ...registerFields, username: A.username })
+  check('重复用户名留在注册卡并提示', textOf(accessTree()).includes('用户名已被注册') && textOf(accessTree()).includes('注册旅游账号'))
+  const delayedRegistration = pause('undefined:POST:/api/v1/auth/register')
+  const submitCount = calls.length
+  const pendingRegistration = submitAccess(accessTree(), registerFields)
+  submitAccess(accessTree(), registerFields)
+  check('注册防连点且只发三个字段', calls.length === submitCount + 1 &&
+    Object.keys(calls.at(-1).body).join(',') === 'username,email,password' && calls.at(-1).token === undefined)
+  delayedRegistration(ok({ ...A, access_token: 'registration-only' }))
+  await pendingRegistration
+  const afterRegistration = accessTree()
+  const inputNodes = byClass(afterRegistration, 'tc-input')
+  check('注册成功回到登录卡并只预填用户名', textOf(afterRegistration).includes('注册成功，请登录') &&
+    inputNodes[0].props.defaultValue === registerFields.username && inputNodes[1].props.defaultValue === undefined)
+  check('注册响应中的 Token 不建立会话', S.currentSession().token === null)
   inputNodes[0].props.ref.current = { value: A.username }
   inputNodes[1].props.ref.current = { value: 'synthetic' }
   window.localStorage.setItem('dsh.travel-client.trip.v1', JSON.stringify({ id: 'unknown', title: '旧未知行程' }))
-  clickText(loggedOut.render(), '登录')()
+  submitAccess(accessTree())
   await flush()
   check('规划正常登录更新同页会话', S.currentSession().userId === A.user_id && S.currentSession().generation !== a.generation &&
     textOf(loggedOut.render()).includes(profiles.a.nickname) && !textOf(loggedOut.render()).includes('旧未知行程'))
@@ -343,6 +384,17 @@ function storageChange(S, record) {
     S.currentSession().userId === B.user_id && !H.isPlanningBusy() && !textOf(loggedOut.render()).includes('甲'))
   action(byClass(loggedOut.render(), 'tc-scroll')[0], 'logout')
   check('规划正常退出即失效', !S.currentSession().token)
+  clickText(accessTree(), '立即注册')()
+  const releaseOldRegistration = pause('undefined:POST:/api/v1/auth/register')
+  const oldRegistration = submitAccess(accessTree(), registerFields)
+  const oldRegistrationSignal = calls.at(-1).signal
+  storageChange(S, { token: 'b', user: B, generation: 'other-tab-during-registration' })
+  releaseOldRegistration(ok({ ...A, access_token: 'old-registration-token' }))
+  await oldRegistration
+  await flush()
+  check('另一标签登录时作废旧注册等待和回调', oldRegistrationSignal.aborted &&
+    S.currentSession().userId === B.user_id && textOf(loggedOut.render()).includes('bob'))
+  S.endSession(S.currentSession())
   loggedOut.unmount()
 
   const releaseBoot = pause('a:GET:/api/v1/auth/me')

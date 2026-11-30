@@ -125,9 +125,6 @@
 .tc-side-txt .sm{font-size:11.5px;opacity:.92;margin-top:7px}
 .tc-side-btm{position:absolute;left:22px;right:18px;bottom:18px;display:flex;align-items:center;gap:9px;color:#fff;font-size:11px}
 .tc-dots{display:flex;gap:4px}
-.tc-dots i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.45)}
-.tc-dots i.on{width:14px;border-radius:2px;background:#fff}
-.tc-side-btm .n{margin-left:auto;opacity:.85}
 .tc-prod{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .tc-pcard{background:var(--wht);border-radius:var(--r-md);overflow:hidden;box-shadow:var(--sh1);cursor:pointer;
  transition:transform .16s ease,box-shadow .16s ease}
@@ -424,6 +421,7 @@
 .tc-ready-t{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:750;color:#0B7F4F}
 .tc-ready-t .tc-ic{font-size:15px}
 .tc-ready .tc-btn{margin-top:10px}
+.tc-ready-actions{display:flex;flex-wrap:wrap;gap:8px}
 .tc-chat .tc-msg .bub{white-space:normal;word-break:break-word}
 .tc-dock .bx input:disabled{color:var(--ink4)}
 

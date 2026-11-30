@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { acceptDialogReply, dialogStart, renderFormMessage } from '../src/planning/dialog.js'
+import { acceptDialogReply, dialogStart, draftReplacementConflict, renderFormMessage } from '../src/planning/dialog.js'
+import { apiPlan } from '../src/planning/http.js'
 import { pageClarify } from '../src/planning/pages.js'
 
 const trip = { destination: '成都', departure_city: '北京', travel_time: '2026-12-01', days: 3,
@@ -38,4 +39,34 @@ test('开场表单只提交主动选过的条件', () => {
   assert.equal(renderFormMessage({ destination: '成都', budget_total: 'unlimited' }), '去成都，预算不限')
   assert.equal(renderFormMessage({ departure_city: '北京', adults: '1', travel_time: '2026-12-01' }),
     '从北京出发，2026-12-01出发，共1人')
+})
+
+test('SSE 的草稿冲突保留后端原因与草稿摘要，并提供明确选择', async (t) => {
+  const detail = { code: 'draft_exists', message: '已有待确认草稿', draft: { id: 'old', version: 3, title: '<原草稿>' } }
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ detail }, { status: 409 }))
+  await assert.rejects(apiPlan({ dialog_ref: dialogStart(ready, false) }, 'token', () => {}), (error) => {
+    assert.equal(error.message, detail.message)
+    assert.deepEqual(draftReplacementConflict(error), detail)
+    return true
+  })
+
+  const html = pageClarify({ dialog: ready, draftConflict: detail, chat: [{ role: 'user', text: '保留这次对话' }] })
+  assert.match(html, /保留这次对话[\s\S]*需求已齐/)
+  assert.match(html, /&lt;原草稿&gt;[\s\S]*新草稿生成成功后/)
+  assert.match(html, /data-act="continue-conflicting-draft">继续原草稿/)
+  assert.match(html, /data-act="replace-conflicting-draft">同意替换并开始/)
+  assert.match(html, /data-act="dismiss-draft-conflict">暂不开始/)
+  assert.doesNotMatch(html, /data-act="plan-from-dialog"/)
+  assert.match(pageClarify({ dialog: ready, draftConflict: { ...detail, code: 'draft_changed' }, busy: true }),
+    /待确认草稿已变化[\s\S]*data-act="replace-conflicting-draft" disabled/)
+})
+
+test('草稿消失可重新开始，其他冲突不能当作替换同意', () => {
+  const detail = { code: 'draft_changed', message: '原草稿已不在待确认状态', draft: null }
+  assert.deepEqual(draftReplacementConflict({ status: 409, detail }), detail)
+  const html = pageClarify({ dialog: ready, error: detail.message, draftConflict: detail })
+  assert.match(html, /原草稿已不在待确认状态[\s\S]*data-act="plan-from-dialog"/)
+  assert.doesNotMatch(html, /data-act="replace-conflicting-draft"/)
+  assert.equal(draftReplacementConflict({ status: 409, detail: '旅行条件已更新' }), null)
+  assert.equal(draftReplacementConflict({ status: 409, detail: { code: 'draft_exists', draft: { id: 'old' } } }), null)
 })

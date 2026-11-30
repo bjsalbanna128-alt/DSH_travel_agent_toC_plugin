@@ -79,7 +79,7 @@ import { escapeHtml } from '../shared/html.js'
     function pageHome() {
       const chips = [
         ['users', '和兄弟去成都 3 天'], ['heart', '带爸妈去三亚 5 天'],
-        ['cup', '一个人去大理 4 天'], ['utensils', '闺蜜上海 4 天逛街']
+        ['cup', '一个人去大理 4 天'], ['utensils', '和闺蜜去上海逛街 4 天']
       ].map(([g, txt]) => '<button type="button" class="tc-chip" data-act="fill" data-fill="' + txt + '">' + ic(g) + txt + '</button>').join('')
 
       const select = (field, label, options) => '<div class="tc-cond"><div class="k">' + label + '</div>' +
@@ -88,20 +88,18 @@ import { escapeHtml } from '../shared/html.js'
         options.map((opt) => '<option value="' + opt[0] + '">' + opt[1] + '</option>').join('') +
         '</select>' + ic('chevdown') + '</div></div>'
 
-      const prods = PRODUCTS.map((p) => '<article class="tc-pcard" data-act="fill" data-fill="' + p.name.split(' · ')[0] + '">' +
+      const prods = PRODUCTS.map((p) => '<article class="tc-pcard" data-act="fill" data-fill="想去' + p.name.split(' · ')[0] + '">' +
         '<div class="tc-art">' + art(p.scene, 300, 150) + '</div>' +
         '<div class="bd"><div class="ttl">' + p.name + '</div>' +
         '<div class="mt">' + ic('pin') + p.place + '</div>' +
         '<div class="rw"><div class="tc-price"><span class="c">¥</span><span class="n">' + p.price + '</span><span class="u">起/人</span></div>' +
         '<span class="sold">' + p.sold + '</span></div></div></article>').join('')
 
-      const dests = DESTS.map((d) => '<div class="tc-dcard" data-act="fill" data-fill="' + d.name + '">' +
+      const dests = DESTS.map((d) => '<div class="tc-dcard" data-act="fill" data-fill="想去' + d.name + '">' +
         '<div class="tc-art">' + art(d.scene, 200, 120) + '</div><div class="tc-scrim b"></div>' +
         '<div class="lb">' + d.name + '<small>' + d.n + '</small></div></div>').join('')
 
-      return '<div class="tc-frame">' +
-        '<section class="tc-hero">' +
-        '<div class="tc-hero-main">' +
+      const planner =
         '<span class="tc-eyebrow">' + ic('sparkle') + '小游旅行助手</span>' +
         '<h1 class="t-h1">聊聊你的旅行打算</h1>' +
         '<p class="tc-lead">可以先说你想去哪，也可以一起商量。信息齐备后，由你决定何时开始规划。</p>' +
@@ -110,22 +108,15 @@ import { escapeHtml } from '../shared/html.js'
         '<button type="button" class="tc-mini">' + ic('moon') + '</button>' +
         '<button type="button" class="tc-go" data-act="start">' + ic('plane') + '</button></div></div>' +
         '<div class="tc-chips">' + chips + '</div>' +
-        '<div class="tc-fine"><span>真实库存校验</span><i></i><span>逐日景点 / 酒店 / 餐厅</span><i></i><span>生成后可继续调整</span><i></i><span>路书可分享</span></div>' +
-        '</div>' +
-        '<aside class="tc-hero-side"><div class="tc-art">' + art('banner', 400, 460) + '</div>' +
-        '<div class="tc-scrim t"></div><div class="tc-scrim b"></div>' +
-        '<div class="tc-side-txt"><div class="k">THIS WEEK</div><div class="big">5 天<br>能去哪？</div>' +
-        '<div class="sm">让 AI 帮你把价格、余位、路线一次算清</div></div>' +
-        '<div class="tc-side-btm"><div class="tc-dots"><i class="on"></i><i></i><i></i></div><span class="n">示例数据 · 未接库存</span></div>' +
-        '</aside></section>' +
-
+        '<div class="tc-fine"><span>真实库存校验</span><i></i><span>逐日景点 / 酒店 / 餐厅</span><i></i><span>生成后可继续调整</span><i></i><span>路书可分享</span></div>'
+      const sections =
         '<div class="tc-sec"><h2 class="t-h2">为你推荐</h2><span class="more">点击可填入目的地 ' + ic('refresh') + '</span></div>' +
         '<div class="tc-prod">' + prods + '</div>' +
 
         '<div class="tc-sec"><h2 class="t-h2">热门目的地</h2><span class="more">全部 36 个 ' + ic('chevright') + '</span></div>' +
         '<div class="tc-dests">' + dests + '</div>' +
-        '<div style="height:26px"></div>' +
-        '</div>'
+        '<div style="height:26px"></div>'
+      return { planner, sections }
     }
 
     /* ---------- 需求澄清：多轮对话，齐了才放行 ---------- */
@@ -159,6 +150,20 @@ import { escapeHtml } from '../shared/html.js'
         '<span class="tc-tag y">待确认：' + escapeHtml(fieldLabel(item.field)) + '</span>').join('')
 
       const ready = dialogStart(snapshot, false) !== null
+      const draftConflict = st.draftConflict
+      const previousDraft = draftConflict?.draft
+      const disabled = st.busy ? ' disabled' : ''
+      const startActions = previousDraft
+        ? '<div role="group" aria-label="处理待确认草稿">' +
+          '<p role="status">' + (draftConflict.code === 'draft_changed' ? '待确认草稿已变化，请重新选择。' : '') +
+          '已有待确认草稿《' + escapeHtml(previousDraft.title || '未命名') + '》。新草稿生成成功后，原草稿才会归档。</p>' +
+          '<div class="tc-ready-actions">' +
+          '<button type="button" class="tc-btn line" data-act="continue-conflicting-draft"' + disabled + '>继续原草稿</button>' +
+          '<button type="button" class="tc-btn primary" data-act="replace-conflicting-draft"' + disabled + '>同意替换并开始</button>' +
+          '<button type="button" class="tc-btn line" data-act="dismiss-draft-conflict"' + disabled + '>暂不开始</button>' +
+          '</div></div>'
+        : '<button type="button" class="tc-btn primary" data-act="plan-from-dialog"' + disabled + '>' +
+          (st.busy ? '规划中…' : ic('plane') + '开始规划') + '</button>'
       const failed = st.failure !== null && st.failure !== undefined
       const err = !failed && st.error
         ? '<div class="tc-err">' + ic('alert') + '<div>' + escapeHtml(st.error) + '</div></div>'
@@ -173,8 +178,7 @@ import { escapeHtml } from '../shared/html.js'
         (!failed && ready
           ? '<div class="tc-ready"><div class="tc-ready-t">' + ic('check') + '需求已齐，可以开始规划</div>' +
             '<p>' + escapeHtml(snapshot.planning_summary) + '</p>' +
-            '<button type="button" class="tc-btn primary" data-act="plan-from-dialog"' + (st.busy ? ' disabled' : '') + '>' +
-            (st.busy ? '规划中…' : ic('plane') + '开始规划') + '</button></div>'
+            startActions + '</div>'
           : '') +
         (failed ? '' :
           '<div class="tc-dock"><div class="bx"><input data-clarify maxlength="4000" aria-label="和小游聊天" placeholder="' +
@@ -196,6 +200,7 @@ import { escapeHtml } from '../shared/html.js'
       const map = {
         destination: '目的地', days: '天数', budget_total: '预算',
         departure_city: '出发地', traveler_count: '出行人数', travel_time: '出发日期', intent: '调整还是重开',
+        city_role: '城市是出发地还是目的地',
       }
       return map[field] || field
     }
