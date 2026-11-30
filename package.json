@@ -1,6 +1,6 @@
-{
+﻿{
   "name": "travel-client",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Traveler-facing travel flow (plan, price check, proposal, roadbook, share) as a DSH web panel",
   "type": "module",
