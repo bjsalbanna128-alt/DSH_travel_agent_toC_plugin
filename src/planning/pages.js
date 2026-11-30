@@ -174,7 +174,8 @@ import { escapeHtml } from '../shared/html.js'
         '<span class="k">' + (failed ? '这次没问成' : (ready ? '可以开始规划' : '还在确认需求')) + '</span></div>' +
         '<div class="tc-plan"><div>' +
         '<div class="tc-chat">' + bubbles + err +
-        (failed ? failureCardHtml(st.failure) + (st.retry ? '<button type="button" class="tc-btn line" data-act="clarify-retry">重试刚才的消息</button>' : '') : '') +
+        (failed ? failureCardHtml(st.failure) : '') +
+        (st.retry ? '<button type="button" class="tc-btn line" data-act="clarify-retry">重试刚才的消息</button>' : '') +
         (!failed && ready
           ? '<div class="tc-ready"><div class="tc-ready-t">' + ic('check') + '需求已齐，可以开始规划</div>' +
             '<p>' + escapeHtml(snapshot.planning_summary) + '</p>' +

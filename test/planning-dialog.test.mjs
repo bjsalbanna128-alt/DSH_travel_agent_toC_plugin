@@ -25,6 +25,15 @@ test('只用已确认版本启动，拒绝在途时点击及迟到或串线程�
   assert.match(pageClarify({ dialog: ready, busy: true }), /data-act="plan-from-dialog" disabled/)
 })
 
+test('没听清的轮次不推进 turn，可以原样重发', () => {
+  const first = acceptDialogReply(null, { ...ready, turn: 0, clarify: { settled: false, reason: 'unclear' } }, 'chat')
+  assert.equal(first.turn, 0)
+  const second = acceptDialogReply(first, { ...ready, turn: 1, action: 'ask', planning_summary: null,
+    clarify: { settled: true } }, 'chat')
+  assert.equal(second.turn, 1)
+  assert.throws(() => acceptDialogReply(first, { ...ready, turn: 3 }, 'chat'))
+})
+
 test('就绪卡采用服务端摘要，重开标注新一趟但保留旧消息', () => {
   const html = pageClarify({ dialog: ready, chat: [{ role: 'user', text: '旧内容' },
     { role: 'ai', text: '<新一轮>', newTrip: true }] })

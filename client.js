@@ -126,7 +126,11 @@ module.exports = { createAccessPage, registrationError }
 /** Adopt the server's dialog snapshot and use its exact version when starting. */
 
 function acceptDialogReply(current, reply, threadId) {
-  if (!reply || reply.thread_id !== threadId || reply.turn !== (current?.turn || 0) + 1
+  const expectedTurn = (current?.turn || 0) + 1
+  // 没听清的轮次不占用 turn，服务端会回上一次的轮次；其余情况必须正好加一。
+  const settled = !reply?.clarify || reply.clarify.settled !== false
+  const turnMatches = reply?.turn === expectedTurn || (!settled && reply?.turn === expectedTurn - 1)
+  if (!reply || reply.thread_id !== threadId || !turnMatches
       || !['ready', 'ask'].includes(reply.action) || typeof reply.message !== 'string'
       || !reply.travel_request || !Array.isArray(reply.missing_fields) || !Array.isArray(reply.pending)
       || !Number.isInteger(reply.segment_start_turn)) {
@@ -189,7 +193,7 @@ const FAIL_TITLE = {
   [FAIL_OFFLINE]: '暂时连不上规划服务',
   [FAIL_TIMEOUT]: '等待规划服务响应超时',
   [FAIL_INTERRUPTED]: '规划连接已中断',
-  [FAIL_CLARIFY]: '暂时无法确认出行需求',
+  [FAIL_CLARIFY]: '暂时无法完成这条回复',
   [FAIL_PLAN]: '这次行程规划未能完成',
   [FAIL_ADJUST]: '暂未收到调整结果',
   [FAIL_CONFIRM]: '暂未收到确认结果',
@@ -214,16 +218,26 @@ function isNetworkError(error) {
   return /failed to fetch|networkerror|err_network|load failed|network error/i.test(message)
 }
 
+/** 服务端已给出明确原因的业务失败：留在对话里原地说清楚，不换失败页。 */
+function isBusinessError(error) {
+  if (error === null || error === undefined) return false
+  const status = error.status
+  if (typeof status !== 'number' || status === 408 || status === 504) return false
+  return status >= 400 && status <= 599
+}
+
 /**
  * @param {Error} error 抛出的异常
  * @param {'clarify'|'plan'|'adjust'|'confirm'} op 失败发生在哪个动作
- * @returns {{kind:string,title:string,detail:string}}
+ * @returns {{kind:string,title:string,detail:string}|null} null 表示不该用失败卡
  */
 function classifyFailure(error, op) {
   if (error !== null && error !== undefined) {
     if (error.name === 'TimeoutError' || error.status === 408 || error.status === 504) return buildFailure(FAIL_TIMEOUT)
     if (isNetworkError(error)) return buildFailure(FAIL_OFFLINE)
   }
+  // 对话阶段只有「连不上/超时」才是故障；带原因的业务错误留在原地继续问。
+  if (op === 'clarify' && isBusinessError(error)) return null
   if (op === 'clarify') return buildFailure(FAIL_CLARIFY)
   if (op === 'adjust') return buildFailure(FAIL_ADJUST)
   if (op === 'confirm') return buildFailure(FAIL_CONFIRM)
@@ -254,7 +268,7 @@ function failureCardHtml(failure) {
 
 
 
-module.exports = { FAIL_ADJUST, FAIL_CLARIFY, FAIL_CONFIRM, FAIL_DETAIL, FAIL_INTERRUPTED, FAIL_OFFLINE, FAIL_PLAN, FAIL_TIMEOUT, FAIL_TITLE, buildFailure, classifyFailure, failureCardHtml, isNetworkError }
+module.exports = { FAIL_ADJUST, FAIL_CLARIFY, FAIL_CONFIRM, FAIL_DETAIL, FAIL_INTERRUPTED, FAIL_OFFLINE, FAIL_PLAN, FAIL_TIMEOUT, FAIL_TITLE, buildFailure, classifyFailure, failureCardHtml, isBusinessError, isNetworkError }
     })
 
     __define("planning/http.js", function (module, exports, __require) {
@@ -890,7 +904,8 @@ const { escapeHtml } = __require('shared/html.js')
         '<span class="k">' + (failed ? '这次没问成' : (ready ? '可以开始规划' : '还在确认需求')) + '</span></div>' +
         '<div class="tc-plan"><div>' +
         '<div class="tc-chat">' + bubbles + err +
-        (failed ? failureCardHtml(st.failure) + (st.retry ? '<button type="button" class="tc-btn line" data-act="clarify-retry">重试刚才的消息</button>' : '') : '') +
+        (failed ? failureCardHtml(st.failure) : '') +
+        (st.retry ? '<button type="button" class="tc-btn line" data-act="clarify-retry">重试刚才的消息</button>' : '') +
         (!failed && ready
           ? '<div class="tc-ready"><div class="tc-ready-t">' + ic('check') + '需求已齐，可以开始规划</div>' +
             '<p>' + escapeHtml(snapshot.planning_summary) + '</p>' +
@@ -1485,15 +1500,19 @@ function createPlanningPanel(deps) {
           }, token, controller.signal)
           if (stale()) return
           const snapshot = acceptDialogReply(current, result, threadId)
+          const unsettled = result.clarify ? result.clarify.settled === false : false
           setChat([...next, { role: 'ai', text: snapshot.message,
             newTrip: snapshot.turn > 1 && snapshot.segment_start_turn === snapshot.turn }])
           setDialog(snapshot)
+          // 没听清时服务端不推进轮次，可以原样重发这一句。
+          setRetryText(unsettled ? text : '')
         } catch (error) {
           if (stale() || expire(session, error)) return
           if (error && error.name === 'AbortError') { setError('已取消这次请求'); return }
-          // 失败卡统一消费这条错误：不再写 error，避免顶部横幅与卡重复。
-          setError('')
-          setFailure(classifyFailure(error, 'clarify'))
+          // 只有真正的连接失败才换失败页；业务错误留在对话里说明，并允许重发。
+          const failure = classifyFailure(error, 'clarify')
+          setFailure(failure)
+          setError(failure ? '' : (error?.message || '这条消息暂时没发出去，可以再试一次'))
           setRetryText(text)
         } finally {
           if (!stale()) {

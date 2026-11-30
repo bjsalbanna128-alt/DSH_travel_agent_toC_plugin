@@ -18,7 +18,7 @@ const FAIL_TITLE = {
   [FAIL_OFFLINE]: '暂时连不上规划服务',
   [FAIL_TIMEOUT]: '等待规划服务响应超时',
   [FAIL_INTERRUPTED]: '规划连接已中断',
-  [FAIL_CLARIFY]: '暂时无法确认出行需求',
+  [FAIL_CLARIFY]: '暂时无法完成这条回复',
   [FAIL_PLAN]: '这次行程规划未能完成',
   [FAIL_ADJUST]: '暂未收到调整结果',
   [FAIL_CONFIRM]: '暂未收到确认结果',
@@ -43,16 +43,26 @@ function isNetworkError(error) {
   return /failed to fetch|networkerror|err_network|load failed|network error/i.test(message)
 }
 
+/** 服务端已给出明确原因的业务失败：留在对话里原地说清楚，不换失败页。 */
+function isBusinessError(error) {
+  if (error === null || error === undefined) return false
+  const status = error.status
+  if (typeof status !== 'number' || status === 408 || status === 504) return false
+  return status >= 400 && status <= 599
+}
+
 /**
  * @param {Error} error 抛出的异常
  * @param {'clarify'|'plan'|'adjust'|'confirm'} op 失败发生在哪个动作
- * @returns {{kind:string,title:string,detail:string}}
+ * @returns {{kind:string,title:string,detail:string}|null} null 表示不该用失败卡
  */
 function classifyFailure(error, op) {
   if (error !== null && error !== undefined) {
     if (error.name === 'TimeoutError' || error.status === 408 || error.status === 504) return buildFailure(FAIL_TIMEOUT)
     if (isNetworkError(error)) return buildFailure(FAIL_OFFLINE)
   }
+  // 对话阶段只有「连不上/超时」才是故障；带原因的业务错误留在原地继续问。
+  if (op === 'clarify' && isBusinessError(error)) return null
   if (op === 'clarify') return buildFailure(FAIL_CLARIFY)
   if (op === 'adjust') return buildFailure(FAIL_ADJUST)
   if (op === 'confirm') return buildFailure(FAIL_CONFIRM)
@@ -84,5 +94,5 @@ function failureCardHtml(failure) {
 export {
   FAIL_OFFLINE, FAIL_TIMEOUT, FAIL_INTERRUPTED, FAIL_CLARIFY, FAIL_PLAN, FAIL_ADJUST, FAIL_CONFIRM,
   FAIL_TITLE, FAIL_DETAIL,
-  isNetworkError, classifyFailure, buildFailure, failureCardHtml,
+  isNetworkError, isBusinessError, classifyFailure, buildFailure, failureCardHtml,
 }

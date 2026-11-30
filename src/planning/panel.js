@@ -367,15 +367,19 @@ export function createPlanningPanel(deps) {
           }, token, controller.signal)
           if (stale()) return
           const snapshot = acceptDialogReply(current, result, threadId)
+          const unsettled = result.clarify ? result.clarify.settled === false : false
           setChat([...next, { role: 'ai', text: snapshot.message,
             newTrip: snapshot.turn > 1 && snapshot.segment_start_turn === snapshot.turn }])
           setDialog(snapshot)
+          // 没听清时服务端不推进轮次，可以原样重发这一句。
+          setRetryText(unsettled ? text : '')
         } catch (error) {
           if (stale() || expire(session, error)) return
           if (error && error.name === 'AbortError') { setError('已取消这次请求'); return }
-          // 失败卡统一消费这条错误：不再写 error，避免顶部横幅与卡重复。
-          setError('')
-          setFailure(classifyFailure(error, 'clarify'))
+          // 只有真正的连接失败才换失败页；业务错误留在对话里说明，并允许重发。
+          const failure = classifyFailure(error, 'clarify')
+          setFailure(failure)
+          setError(failure ? '' : (error?.message || '这条消息暂时没发出去，可以再试一次'))
           setRetryText(text)
         } finally {
           if (!stale()) {

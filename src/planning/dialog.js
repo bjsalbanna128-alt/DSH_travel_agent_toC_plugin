@@ -1,7 +1,11 @@
 /** Adopt the server's dialog snapshot and use its exact version when starting. */
 
 export function acceptDialogReply(current, reply, threadId) {
-  if (!reply || reply.thread_id !== threadId || reply.turn !== (current?.turn || 0) + 1
+  const expectedTurn = (current?.turn || 0) + 1
+  // 没听清的轮次不占用 turn，服务端会回上一次的轮次；其余情况必须正好加一。
+  const settled = !reply?.clarify || reply.clarify.settled !== false
+  const turnMatches = reply?.turn === expectedTurn || (!settled && reply?.turn === expectedTurn - 1)
+  if (!reply || reply.thread_id !== threadId || !turnMatches
       || !['ready', 'ask'].includes(reply.action) || typeof reply.message !== 'string'
       || !reply.travel_request || !Array.isArray(reply.missing_fields) || !Array.isArray(reply.pending)
       || !Number.isInteger(reply.segment_start_turn)) {
