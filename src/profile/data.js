@@ -392,8 +392,10 @@ async function fetchLedgerPage(offset, limit, snapshot, signal) {
   return { items: page.items.map(ledgerSource), total: page.total, offset }
 }
 
+const TRIP_PAGE_SIZE = 3
+
 async function loadSection(key, snapshot, signal) {
-  if (key === 'trips') return fetchTripsPage(0, 3, snapshot, signal)
+  if (key === 'trips') return fetchTripsPage(0, TRIP_PAGE_SIZE, snapshot, signal)
   if (key === 'ledger') return fetchLedgerPage(0, 6, snapshot, signal)
   return getForSession('/api/v1/members/' + key, snapshot, signal)
 }
@@ -487,5 +489,5 @@ async function saveProfile(patch, snapshot, signal) {
 export {
   ME_SAMPLE, ME_KIND, ME_KIND_UNKNOWN, meKnown, meNum, meMoney, meRating, meSigned,
   meDocumentText, meTri, meTripTravelersText, meSafeRows, meCountText, meOverview,
-  DOCUMENT_OPTIONS, loadSection, profileView, loadProfileOverview, fetchTripsPage, fetchLedgerPage, meProfilePatch, saveProfile, tripSource, ledgerSource,
+  DOCUMENT_OPTIONS, TRIP_PAGE_SIZE, loadSection, profileView, loadProfileOverview, fetchTripsPage, fetchLedgerPage, meProfilePatch, saveProfile, tripSource, ledgerSource,
 }

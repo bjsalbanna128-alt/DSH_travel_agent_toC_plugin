@@ -2,6 +2,7 @@
 
 import { OWNER_ID, claimSidebarOwner, createSidebarSkin, onSidebarOwner, readSidebarOwner, releaseSidebarOwner } from './sidebar.js'
 import { NS } from '../shared/ids.js'
+import { isCurrent } from '../shared/api.js'
 import { readRememberedPanel, requestTripOpen } from '../shared/handoff.js'
 import { MODE_CSS, forgetLegacyMode, readMode, writeMode } from './ui.js'
 
@@ -12,6 +13,7 @@ import { MODE_CSS, forgetLegacyMode, readMode, writeMode } from './ui.js'
       // 否则旅游经营模式（另一个插件）会一直让位。
       if (!on && readSidebarOwner() === OWNER_ID) releaseSidebarOwner(OWNER_ID)
       let disposers = []
+      let tripListIntent = null
       const skin = createSidebarSkin()
       const listeners = new Set()
       const notify = () => {
@@ -36,6 +38,12 @@ import { MODE_CSS, forgetLegacyMode, readMode, writeMode } from './ui.js'
           }
           window.setTimeout(() => { open(panelId, attempt + 1) }, 40)
         }
+      }
+      const takeTripList = (session) => {
+        const intent = tripListIntent
+        tripListIntent = null
+        return Boolean(intent && isCurrent(session) &&
+          intent.userId === session.userId && intent.generation === session.generation)
       }
       const install = () => {
         if (disposers.length > 0) return
@@ -68,7 +76,16 @@ import { MODE_CSS, forgetLegacyMode, readMode, writeMode } from './ui.js'
                 },
                 onOpenPlan: () => open(TRAVEL_ENTRIES[0].id, 0),
                 // 顶栏用户区：切到个人中心。
-                onOpenMe: () => open(TRAVEL_ENTRIES[2].id, 0),
+                onOpenMe: () => {
+                  tripListIntent = null
+                  open(TRAVEL_ENTRIES[2].id, 0)
+                },
+                onOpenHistory: (session) => {
+                  if (!session?.userId || !isCurrent(session)) return
+                  tripListIntent = { userId: session.userId, generation: session.generation }
+                  open(TRAVEL_ENTRIES[2].id, 0)
+                },
+                takeTripList,
               }),
             }, entry.Component)))
             next.push(ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
@@ -86,6 +103,7 @@ import { MODE_CSS, forgetLegacyMode, readMode, writeMode } from './ui.js'
         disposers = next
       }
       const uninstall = () => {
+        tripListIntent = null
         const current = disposers
         disposers = []
         for (let index = current.length - 1; index >= 0; index -= 1) {

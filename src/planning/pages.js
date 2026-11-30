@@ -44,7 +44,7 @@ import { escapeHtml } from '../shared/html.js'
         '<div class="tc-brand"><div class="tc-mark">' + ic('compass') + '</div>' +
         '<div class="tc-name">智游</div><span class="tc-sub2">AI 定制旅行</span></div>' +
         '<div class="tc-search">' + ic('search') + '搜目的地、玩法或线路</div>' +
-        '<nav class="tc-nav"><a>历史行程</a><a>我的消息</a><a>我的订单</a>' +
+        '<nav class="tc-nav"><button type="button" class="tc-history-link" data-act="history">历史行程</button><a>我的消息</a><a>我的订单</a>' +
         '<button type="button" class="tc-user" data-act="open-me" aria-label="打开个人中心">' +
         '<span class="tc-av">' + escapeHtml(who.slice(0, 1).toUpperCase()) + '</span>' +
         '<span class="tc-uname">' + escapeHtml(name) + '</span></button>' +

@@ -30,8 +30,7 @@ function check(name, ok, extra) {
   const noNick = P.topbar({ username: 'user1', role: 'tourist' })
   check('没昵称时退回登录名', text(noNick).indexOf('user1') >= 0, text(noNick).slice(0, 80))
 
-  check('历史行程只保留接入前的静态文字', withNick.includes('<a>历史行程</a>') &&
-    !withNick.includes('data-act="history"'))
+  check('历史行程是可操作的顶栏按钮', withNick.includes('data-act="history">历史行程</button>'))
   check('保留我的消息与订单', withNick.indexOf('我的消息') >= 0 && withNick.indexOf('我的订单') >= 0)
 
   /* ===== 首页：只保留聊天触发 ===== */

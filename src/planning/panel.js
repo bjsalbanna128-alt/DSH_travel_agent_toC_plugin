@@ -4,7 +4,7 @@ import { API_BASE, WEB_BASE, apiCall, apiClarify, apiDecide, apiGetTrip, apiLogi
 import { tripView } from './model.js'
 import { flowBar, pageBook, pageClarify, pageHome, pagePlanPreview, pageProposal, pageShare, topbar } from './pages.js'
 import { fakeProgress, haltSteps, initialPlanning, planningReduce } from './steps.js'
-import { readRecentTrip, rememberPanel, saveRecentTrip, setPlanningBusy, takeTripOpen } from '../shared/handoff.js'
+import { isPlanningBusy, readRecentTrip, rememberPanel, saveRecentTrip, setPlanningBusy, takeTripOpen } from '../shared/handoff.js'
 import { beginSession, currentSession, endSession, isCurrent, onSessionChange, patchUser, verifySession } from '../shared/api.js'
 import { FAIL_INTERRUPTED, buildFailure, classifyFailure } from './failure.js'
 import { createPlanningView } from './view.js'
@@ -631,6 +631,14 @@ export function createPlanningPanel(deps) {
         }
         if (act === 'replan') { replan(); return }
         if (act === 'refresh-trip') { refreshTrip(); return }
+        if (act === 'history') {
+          if (inFlightRef.current || isPlanningBusy(session)) {
+            setNotice('请先完成或取消当前规划，再查看历史行程')
+            return
+          }
+          props.onOpenHistory?.(session)
+          return
+        }
         if (act === 'open-me') {
           if (typeof props.onOpenMe === 'function') props.onOpenMe()
           return

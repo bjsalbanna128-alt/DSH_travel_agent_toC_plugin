@@ -9,6 +9,7 @@ const PANEL = pathToFileURL(path.join(__dirname, '..', 'src', 'profile', 'panel.
 const API = pathToFileURL(path.join(__dirname, '..', 'src', 'shared', 'api.js')).href
 const PLAN = pathToFileURL(path.join(__dirname, '..', 'src', 'planning', 'panel.js')).href
 const HANDOFF = pathToFileURL(path.join(__dirname, '..', 'src', 'shared', 'handoff.js')).href
+const MODE = pathToFileURL(path.join(__dirname, '..', 'src', 'shell', 'mode.js')).href
 
 let pass = 0
 let fail = 0
@@ -359,6 +360,58 @@ function storageChange(S, record) {
   check('账号回来时从服务端读本人最近行程', calls.at(-1).pathname.endsWith('/trips/a1') &&
     textOf(restoring.render()).includes('上次的行程还在') && textOf(restoring.render()).includes('甲行程1'))
   restoring.unmount()
+
+  const { createClientMode } = await import(MODE)
+  document.documentElement = { setAttribute() {}, removeAttribute() {} }
+  document.querySelectorAll = () => []
+  global.MutationObserver = class { observe() {} disconnect() {} }
+  const registration = new Map()
+  const entries = ['travel-plan', 'travel-book', 'travel-me'].map(id => ({ id }))
+  let selected = null
+  const mode = createClientMode({
+    layout: { selectPanel(id) { selected = id } },
+    slots: {
+      inject(_name, register) { return register() },
+      register(options) {
+        if (options.name === 'main') registration.set(options.key, options.inject)
+        return () => {}
+      },
+    },
+  }, entries, {})
+  mode.enable(false)
+  const planningProps = registration.get('travel-plan')()
+  const meProps = registration.get('travel-me')()
+  const historyPlan = mount(createPlanningPanel({ React: ReactShim }), planningProps)
+  await flush()
+  const historyScroll = byClass(historyPlan.render(), 'tc-scroll')[0]
+  const historySession = S.currentSession()
+  H.setPlanningBusy(historySession, 'history-test', true)
+  action(historyScroll, 'history')
+  check('生成中点击历史行程提示且留在规划', selected === null && textOf(historyPlan.render()).includes('再查看历史行程'))
+  H.setPlanningBusy(historySession, 'history-test', false)
+  action(historyScroll, 'history')
+  check('点击规划顶栏历史行程切到个人中心', selected === 'travel-me')
+  const historyMe = mount(createProfilePanel({ React: ReactShim }), meProps)
+  await flush()
+  const chart = historyMe.render()
+  check('跨面板直接显示已有全部行程弹层', byClass(chart, 'tc-pv-sheet').length === 1 &&
+    textOf(chart).includes('全部行程') && textOf(chart).includes('1 / 2 · 共 4 条'))
+  clickText(chart, '下一页')()
+  await flush()
+  check('跨面板打开的弹层仍可翻页', textOf(historyMe.render()).includes('2 / 2 · 共 4 条'))
+  buttons(historyMe.render()).find(node => node.props['aria-label'] === '关闭').props.onClick()
+  check('关闭后不重复打开', byClass(historyMe.render(), 'tc-pv-sheet').length === 0)
+  historyMe.unmount()
+
+  action(historyScroll, 'history')
+  storageChange(S, { token: 'a', user: A, generation: 'new-login-before-profile' })
+  const ordinaryMe = mount(createProfilePanel({ React: ReactShim }), meProps)
+  await flush()
+  check('同账号重新登录也不会消费上一次导航', textOf(ordinaryMe.render()).includes('甲行程1') &&
+    byClass(ordinaryMe.render(), 'tc-pv-sheet').length === 0)
+  ordinaryMe.unmount()
+  historyPlan.unmount()
+  mode.destroy()
 
   console.log('\nPASS ' + pass + ' / FAIL ' + fail)
   process.exit(fail === 0 ? 0 : 1)

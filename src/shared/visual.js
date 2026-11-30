@@ -29,6 +29,8 @@
  padding:0 14px;color:var(--ink3);font-size:13px;flex:none}
 .tc-nav{display:flex;align-items:center;gap:20px;margin-left:auto;font-size:13.5px;color:var(--ink2);font-weight:500}
 .tc-nav a{color:inherit;text-decoration:none;white-space:nowrap;cursor:pointer}
+.tc-nav .tc-history-link{border:0;background:none;padding:0;font:inherit;color:inherit;white-space:nowrap;cursor:pointer}
+.tc-nav .tc-history-link:hover{text-decoration:underline}
 .tc-user{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
 .tc-user:hover .tc-uname{color:var(--ink)}
 .tc-user:focus-visible{outline:2px solid var(--y2);outline-offset:3px;border-radius:10px}

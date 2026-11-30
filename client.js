@@ -653,7 +653,7 @@ const { escapeHtml } = __require('shared/html.js')
         '<div class="tc-brand"><div class="tc-mark">' + ic('compass') + '</div>' +
         '<div class="tc-name">智游</div><span class="tc-sub2">AI 定制旅行</span></div>' +
         '<div class="tc-search">' + ic('search') + '搜目的地、玩法或线路</div>' +
-        '<nav class="tc-nav"><a>历史行程</a><a>我的消息</a><a>我的订单</a>' +
+        '<nav class="tc-nav"><button type="button" class="tc-history-link" data-act="history">历史行程</button><a>我的消息</a><a>我的订单</a>' +
         '<button type="button" class="tc-user" data-act="open-me" aria-label="打开个人中心">' +
         '<span class="tc-av">' + escapeHtml(who.slice(0, 1).toUpperCase()) + '</span>' +
         '<span class="tc-uname">' + escapeHtml(name) + '</span></button>' +
@@ -1010,7 +1010,7 @@ const { API_BASE, WEB_BASE, apiCall, apiClarify, apiDecide, apiGetTrip, apiLogin
 const { tripView } = __require('planning/model.js')
 const { flowBar, pageBook, pageClarify, pageHome, pagePlanPreview, pageProposal, pageShare, topbar } = __require('planning/pages.js')
 const { fakeProgress, haltSteps, initialPlanning, planningReduce } = __require('planning/steps.js')
-const { readRecentTrip, rememberPanel, saveRecentTrip, setPlanningBusy, takeTripOpen } = __require('shared/handoff.js')
+const { isPlanningBusy, readRecentTrip, rememberPanel, saveRecentTrip, setPlanningBusy, takeTripOpen } = __require('shared/handoff.js')
 const { beginSession, currentSession, endSession, isCurrent, onSessionChange, patchUser, verifySession } = __require('shared/api.js')
 const { FAIL_INTERRUPTED, buildFailure, classifyFailure } = __require('planning/failure.js')
 const { createPlanningView } = __require('planning/view.js')
@@ -1637,6 +1637,14 @@ function createPlanningPanel(deps) {
         }
         if (act === 'replan') { replan(); return }
         if (act === 'refresh-trip') { refreshTrip(); return }
+        if (act === 'history') {
+          if (inFlightRef.current || isPlanningBusy(session)) {
+            setNotice('请先完成或取消当前规划，再查看历史行程')
+            return
+          }
+          props.onOpenHistory?.(session)
+          return
+        }
         if (act === 'open-me') {
           if (typeof props.onOpenMe === 'function') props.onOpenMe()
           return
@@ -2473,8 +2481,10 @@ async function fetchLedgerPage(offset, limit, snapshot, signal) {
   return { items: page.items.map(ledgerSource), total: page.total, offset }
 }
 
+const TRIP_PAGE_SIZE = 3
+
 async function loadSection(key, snapshot, signal) {
-  if (key === 'trips') return fetchTripsPage(0, 3, snapshot, signal)
+  if (key === 'trips') return fetchTripsPage(0, TRIP_PAGE_SIZE, snapshot, signal)
   if (key === 'ledger') return fetchLedgerPage(0, 6, snapshot, signal)
   return getForSession('/api/v1/members/' + key, snapshot, signal)
 }
@@ -2567,20 +2577,19 @@ async function saveProfile(patch, snapshot, signal) {
 
 
 
-module.exports = { DOCUMENT_OPTIONS, ME_KIND, ME_KIND_UNKNOWN, ME_SAMPLE, fetchLedgerPage, fetchTripsPage, ledgerSource, loadProfileOverview, loadSection, meCountText, meDocumentText, meKnown, meMoney, meNum, meOverview, meProfilePatch, meRating, meSafeRows, meSigned, meTri, meTripTravelersText, profileView, saveProfile, tripSource }
+module.exports = { DOCUMENT_OPTIONS, ME_KIND, ME_KIND_UNKNOWN, ME_SAMPLE, TRIP_PAGE_SIZE, fetchLedgerPage, fetchTripsPage, ledgerSource, loadProfileOverview, loadSection, meCountText, meDocumentText, meKnown, meMoney, meNum, meOverview, meProfilePatch, meRating, meSafeRows, meSigned, meTri, meTripTravelersText, profileView, saveProfile, tripSource }
     })
 
     __define("profile/panel.js", function (module, exports, __require) {
 /** 个人中心面板组件。只通过 onOpenPlan 回调与规划交互，不导入规划模块。 */
 
-const { DOCUMENT_OPTIONS, loadProfileOverview, loadSection, profileView, meNum, meSafeRows, meSigned, meTripTravelersText } = __require('profile/data.js')
+const { DOCUMENT_OPTIONS, TRIP_PAGE_SIZE, loadProfileOverview, loadSection, profileView, meNum, meSafeRows, meSigned, meTripTravelersText } = __require('profile/data.js')
 const { currentSession, endSession, isCurrent, onSessionChange, patchUser, verifySession } = __require('shared/api.js')
 const { isPlanningBusy, rememberPanel } = __require('shared/handoff.js')
 const { fetchLedgerPage, fetchTripsPage, meMoney, meProfilePatch, saveProfile } = __require('profile/data.js')
 const { DIALOG_CSS, ME_CSS } = __require('profile/style.js')
 const { CSS, P, art, ic } = __require('shared/visual.js')
 
-const TRIP_PAGE_SIZE = 3
 const LEDGER_PAGE_SIZE = 6
 
 function createProfilePanel(deps) {
@@ -2626,6 +2635,7 @@ function createProfilePanel(deps) {
       const requests = useRef(new Map())
       const timer = useRef(null)
       const alive = useRef(false)
+      const tripListSession = useRef(null)
 
       function active(snapshot) { return alive.current && isCurrent(snapshot) }
 
@@ -2663,6 +2673,10 @@ function createProfilePanel(deps) {
         return start('overview', snapshot, signal => loadProfileOverview(snapshot, signal), function (next) {
           if (!next) return
           setView(next)
+          if (isCurrent(tripListSession.current)) {
+            tripListSession.current = null
+            setAllTrips(next.data.trips || { offset: 0, items: [], failed: true })
+          }
           if (next.raw?.profile) patchUser(snapshot, next.raw.profile.nickname || '')
         }, function () {
           setView(null)
@@ -2673,7 +2687,10 @@ function createProfilePanel(deps) {
       useEffect(function () {
         alive.current = true
         rememberPanel('travel-me')
+        const initial = currentSession()
+        if (props.takeTripList?.(initial)) tripListSession.current = initial
         const activate = function (snapshot) {
+          if (!isCurrent(tripListSession.current)) tripListSession.current = null
           clearRequests()
           setSession(snapshot)
           setView(null)
@@ -2692,7 +2709,7 @@ function createProfilePanel(deps) {
             })
           }
         })
-        activate(currentSession())
+        activate(initial)
         return function () {
           alive.current = false
           stop()
@@ -3905,6 +3922,8 @@ module.exports = { MODE_KEY, NS, PANEL_ID }
  padding:0 14px;color:var(--ink3);font-size:13px;flex:none}
 .tc-nav{display:flex;align-items:center;gap:20px;margin-left:auto;font-size:13.5px;color:var(--ink2);font-weight:500}
 .tc-nav a{color:inherit;text-decoration:none;white-space:nowrap;cursor:pointer}
+.tc-nav .tc-history-link{border:0;background:none;padding:0;font:inherit;color:inherit;white-space:nowrap;cursor:pointer}
+.tc-nav .tc-history-link:hover{text-decoration:underline}
 .tc-user{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
 .tc-user:hover .tc-uname{color:var(--ink)}
 .tc-user:focus-visible{outline:2px solid var(--y2);outline-offset:3px;border-radius:10px}
@@ -4679,6 +4698,7 @@ module.exports = { createPlugin }
 
 const { OWNER_ID, claimSidebarOwner, createSidebarSkin, onSidebarOwner, readSidebarOwner, releaseSidebarOwner } = __require('shell/sidebar.js')
 const { NS } = __require('shared/ids.js')
+const { isCurrent } = __require('shared/api.js')
 const { readRememberedPanel, requestTripOpen } = __require('shared/handoff.js')
 const { MODE_CSS, forgetLegacyMode, readMode, writeMode } = __require('shell/ui.js')
 
@@ -4689,6 +4709,7 @@ const { MODE_CSS, forgetLegacyMode, readMode, writeMode } = __require('shell/ui.
       // 否则旅游经营模式（另一个插件）会一直让位。
       if (!on && readSidebarOwner() === OWNER_ID) releaseSidebarOwner(OWNER_ID)
       let disposers = []
+      let tripListIntent = null
       const skin = createSidebarSkin()
       const listeners = new Set()
       const notify = () => {
@@ -4713,6 +4734,12 @@ const { MODE_CSS, forgetLegacyMode, readMode, writeMode } = __require('shell/ui.
           }
           window.setTimeout(() => { open(panelId, attempt + 1) }, 40)
         }
+      }
+      const takeTripList = (session) => {
+        const intent = tripListIntent
+        tripListIntent = null
+        return Boolean(intent && isCurrent(session) &&
+          intent.userId === session.userId && intent.generation === session.generation)
       }
       const install = () => {
         if (disposers.length > 0) return
@@ -4745,7 +4772,16 @@ const { MODE_CSS, forgetLegacyMode, readMode, writeMode } = __require('shell/ui.
                 },
                 onOpenPlan: () => open(TRAVEL_ENTRIES[0].id, 0),
                 // 顶栏用户区：切到个人中心。
-                onOpenMe: () => open(TRAVEL_ENTRIES[2].id, 0),
+                onOpenMe: () => {
+                  tripListIntent = null
+                  open(TRAVEL_ENTRIES[2].id, 0)
+                },
+                onOpenHistory: (session) => {
+                  if (!session?.userId || !isCurrent(session)) return
+                  tripListIntent = { userId: session.userId, generation: session.generation }
+                  open(TRAVEL_ENTRIES[2].id, 0)
+                },
+                takeTripList,
               }),
             }, entry.Component)))
             next.push(ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
@@ -4763,6 +4799,7 @@ const { MODE_CSS, forgetLegacyMode, readMode, writeMode } = __require('shell/ui.
         disposers = next
       }
       const uninstall = () => {
+        tripListIntent = null
         const current = disposers
         disposers = []
         for (let index = current.length - 1; index >= 0; index -= 1) {

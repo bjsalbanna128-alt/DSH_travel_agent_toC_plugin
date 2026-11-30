@@ -1,13 +1,12 @@
 /** 个人中心面板组件。只通过 onOpenPlan 回调与规划交互，不导入规划模块。 */
 
-import { DOCUMENT_OPTIONS, loadProfileOverview, loadSection, profileView, meNum, meSafeRows, meSigned, meTripTravelersText } from './data.js'
+import { DOCUMENT_OPTIONS, TRIP_PAGE_SIZE, loadProfileOverview, loadSection, profileView, meNum, meSafeRows, meSigned, meTripTravelersText } from './data.js'
 import { currentSession, endSession, isCurrent, onSessionChange, patchUser, verifySession } from '../shared/api.js'
 import { isPlanningBusy, rememberPanel } from '../shared/handoff.js'
 import { fetchLedgerPage, fetchTripsPage, meMoney, meProfilePatch, saveProfile } from './data.js'
 import { DIALOG_CSS, ME_CSS } from './style.js'
 import { CSS, P, art, ic } from '../shared/visual.js'
 
-const TRIP_PAGE_SIZE = 3
 const LEDGER_PAGE_SIZE = 6
 
 export function createProfilePanel(deps) {
@@ -53,6 +52,7 @@ export function createProfilePanel(deps) {
       const requests = useRef(new Map())
       const timer = useRef(null)
       const alive = useRef(false)
+      const tripListSession = useRef(null)
 
       function active(snapshot) { return alive.current && isCurrent(snapshot) }
 
@@ -90,6 +90,10 @@ export function createProfilePanel(deps) {
         return start('overview', snapshot, signal => loadProfileOverview(snapshot, signal), function (next) {
           if (!next) return
           setView(next)
+          if (isCurrent(tripListSession.current)) {
+            tripListSession.current = null
+            setAllTrips(next.data.trips || { offset: 0, items: [], failed: true })
+          }
           if (next.raw?.profile) patchUser(snapshot, next.raw.profile.nickname || '')
         }, function () {
           setView(null)
@@ -100,7 +104,10 @@ export function createProfilePanel(deps) {
       useEffect(function () {
         alive.current = true
         rememberPanel('travel-me')
+        const initial = currentSession()
+        if (props.takeTripList?.(initial)) tripListSession.current = initial
         const activate = function (snapshot) {
+          if (!isCurrent(tripListSession.current)) tripListSession.current = null
           clearRequests()
           setSession(snapshot)
           setView(null)
@@ -119,7 +126,7 @@ export function createProfilePanel(deps) {
             })
           }
         })
-        activate(currentSession())
+        activate(initial)
         return function () {
           alive.current = false
           stop()
