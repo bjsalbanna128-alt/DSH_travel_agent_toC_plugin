@@ -140,7 +140,7 @@ function acceptDialogReply(current, reply, threadId) {
       || reply.pending.length || reply.missing_fields.length)) {
     throw new Error('规划条件尚未确认')
   }
-  return reply
+  return { ...reply, candidates: Array.isArray(reply.candidates) ? reply.candidates : [] }
 }
 
 function dialogStart(dialog, busy) {
@@ -898,12 +898,21 @@ const { escapeHtml } = __require('shared/html.js')
       const err = !failed && st.error
         ? '<div class="tc-err">' + ic('alert') + '<div>' + escapeHtml(st.error) + '</div></div>'
         : ''
+      // 连续没听懂时，服务端给几句能被解析的说法，点一下就等于发一条消息。
+      const candidates = !failed && Array.isArray(snapshot.candidates)
+        ? snapshot.candidates.filter((text) => typeof text === 'string' && text.trim() !== '')
+        : []
+      const cands = candidates.length
+        ? '<div class="tc-cands">' + candidates.map((text) =>
+            '<button type="button" class="tc-btn line" data-act="say" data-text="' + escapeHtml(text) + '">' +
+            escapeHtml(text) + '</button>').join('') + '</div>'
+        : ''
 
       return '<div class="tc-frame">' +
         '<div class="tc-crumb"><span>智能规划</span><i></i><span>需求确认</span><i></i>' +
         '<span class="k">' + (failed ? '这次没问成' : (ready ? '可以开始规划' : '还在确认需求')) + '</span></div>' +
         '<div class="tc-plan"><div>' +
-        '<div class="tc-chat">' + bubbles + err +
+        '<div class="tc-chat">' + bubbles + err + cands +
         (failed ? failureCardHtml(st.failure) : '') +
         (st.retry ? '<button type="button" class="tc-btn line" data-act="clarify-retry">重试刚才的消息</button>' : '') +
         (!failed && ready
@@ -1857,6 +1866,12 @@ function createPlanningPanel(deps) {
         }
         if (act === 'clarify-retry' && retryText) {
           sendClarify(retryText, dialogThreadId, chat, dialog, true)
+          return
+        }
+        if (act === 'say') {
+          const text = el.getAttribute('data-text') || ''
+          if (text.trim() === '') return
+          sendClarify(text, dialogThreadId)
           return
         }
         if (act === 'plan-from-dialog') { planFromDialog(); return }
@@ -4474,6 +4489,9 @@ module.exports = { MODE_KEY, NS, PANEL_ID }
 .tc-plan{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:24px;align-items:start}
 .tc-chat{background:var(--wht);border-radius:var(--r-lg);box-shadow:var(--sh1);padding:20px 22px}
 .tc-msg{display:flex;gap:10px;margin-bottom:16px}
+.tc-cands{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 6px 42px}
+.tc-cands .tc-btn{height:32px;padding:0 14px;font-size:13px;background:var(--wht)}
+.tc-cands .tc-btn:hover{border-color:var(--y2);color:var(--ink)}
 .tc-msg .av2{width:32px;height:32px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px}
 .tc-msg.ai .av2{background:linear-gradient(150deg,var(--y1),var(--y3));color:#3A2A00}
 .tc-msg .bub{background:#F7F8FA;border-radius:4px 15px 15px 15px;padding:12px 14px;font-size:13.5px;line-height:1.72;max-width:520px}

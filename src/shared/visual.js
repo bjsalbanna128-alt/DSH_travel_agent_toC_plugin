@@ -148,6 +148,9 @@
 .tc-plan{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:24px;align-items:start}
 .tc-chat{background:var(--wht);border-radius:var(--r-lg);box-shadow:var(--sh1);padding:20px 22px}
 .tc-msg{display:flex;gap:10px;margin-bottom:16px}
+.tc-cands{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 6px 42px}
+.tc-cands .tc-btn{height:32px;padding:0 14px;font-size:13px;background:var(--wht)}
+.tc-cands .tc-btn:hover{border-color:var(--y2);color:var(--ink)}
 .tc-msg .av2{width:32px;height:32px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px}
 .tc-msg.ai .av2{background:linear-gradient(150deg,var(--y1),var(--y3));color:#3A2A00}
 .tc-msg .bub{background:#F7F8FA;border-radius:4px 15px 15px 15px;padding:12px 14px;font-size:13.5px;line-height:1.72;max-width:520px}

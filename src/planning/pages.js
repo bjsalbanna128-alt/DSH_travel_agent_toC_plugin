@@ -168,12 +168,21 @@ import { escapeHtml } from '../shared/html.js'
       const err = !failed && st.error
         ? '<div class="tc-err">' + ic('alert') + '<div>' + escapeHtml(st.error) + '</div></div>'
         : ''
+      // 连续没听懂时，服务端给几句能被解析的说法，点一下就等于发一条消息。
+      const candidates = !failed && Array.isArray(snapshot.candidates)
+        ? snapshot.candidates.filter((text) => typeof text === 'string' && text.trim() !== '')
+        : []
+      const cands = candidates.length
+        ? '<div class="tc-cands">' + candidates.map((text) =>
+            '<button type="button" class="tc-btn line" data-act="say" data-text="' + escapeHtml(text) + '">' +
+            escapeHtml(text) + '</button>').join('') + '</div>'
+        : ''
 
       return '<div class="tc-frame">' +
         '<div class="tc-crumb"><span>智能规划</span><i></i><span>需求确认</span><i></i>' +
         '<span class="k">' + (failed ? '这次没问成' : (ready ? '可以开始规划' : '还在确认需求')) + '</span></div>' +
         '<div class="tc-plan"><div>' +
-        '<div class="tc-chat">' + bubbles + err +
+        '<div class="tc-chat">' + bubbles + err + cands +
         (failed ? failureCardHtml(st.failure) : '') +
         (st.retry ? '<button type="button" class="tc-btn line" data-act="clarify-retry">重试刚才的消息</button>' : '') +
         (!failed && ready

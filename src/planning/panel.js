@@ -726,6 +726,12 @@ export function createPlanningPanel(deps) {
           sendClarify(retryText, dialogThreadId, chat, dialog, true)
           return
         }
+        if (act === 'say') {
+          const text = el.getAttribute('data-text') || ''
+          if (text.trim() === '') return
+          sendClarify(text, dialogThreadId)
+          return
+        }
         if (act === 'plan-from-dialog') { planFromDialog(); return }
         if (act === 'continue-conflicting-draft') { continueConflictingDraft(); return }
         if (act === 'replace-conflicting-draft') {

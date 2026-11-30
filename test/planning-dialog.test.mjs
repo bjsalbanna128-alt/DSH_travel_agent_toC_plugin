@@ -34,6 +34,17 @@ test('没听清的轮次不推进 turn，可以原样重发', () => {
   assert.throws(() => acceptDialogReply(first, { ...ready, turn: 3 }, 'chat'))
 })
 
+test('连续没听懂时渲染候选，点一下就是一条消息', () => {
+  const reply = { ...ready, turn: 1, action: 'ask', planning_summary: null,
+    candidates: ['目的地是舟山', '出发地是舟山'] }
+  const snapshot = acceptDialogReply(null, reply, 'chat')
+  assert.deepEqual(snapshot.candidates, ['目的地是舟山', '出发地是舟山'])
+  const html = pageClarify({ dialog: snapshot })
+  assert.match(html, /data-act="say" data-text="目的地是舟山"/)
+  assert.match(html, /data-act="say" data-text="出发地是舟山"/)
+  assert.doesNotMatch(pageClarify({ dialog: { ...snapshot, candidates: [] } }), /data-act="say"/)
+})
+
 test('就绪卡采用服务端摘要，重开标注新一趟但保留旧消息', () => {
   const html = pageClarify({ dialog: ready, chat: [{ role: 'user', text: '旧内容' },
     { role: 'ai', text: '<新一轮>', newTrip: true }] })

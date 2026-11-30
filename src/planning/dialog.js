@@ -15,7 +15,7 @@ export function acceptDialogReply(current, reply, threadId) {
       || reply.pending.length || reply.missing_fields.length)) {
     throw new Error('规划条件尚未确认')
   }
-  return reply
+  return { ...reply, candidates: Array.isArray(reply.candidates) ? reply.candidates : [] }
 }
 
 export function dialogStart(dialog, busy) {
